@@ -15,7 +15,7 @@ const slides=[
 ];
 const questions=[
  ['ต้องใช้รหัสผ่านเกมไหม','ไม่ต้องใช้ กรอกเฉพาะไอดีผู้เล่นและเซิร์ฟเวอร์ที่ระบุในแต่ละเกม อย่าส่งรหัสผ่านหรือรหัส OTP ให้ใคร'],
- ['ชำระเงินอย่างไร','เมื่อบันทึกรายการแล้ว ให้เปิด LINE และส่งสรุปให้ร้านตรวจสอบ รอให้ร้านยืนยันราคาและวิธีชำระเงินในแชตก่อนทุกครั้ง'],
+ ['ชำระเงินอย่างไร','เมื่อบันทึกรายการแล้ว ให้เปิด LINE และส่งสรุปให้ร้านตรวจสอบ รอร้านยืนยันบัญชีรับเงินก่อนโอน จากนั้นเปิดรายการเดิมและแนบสลิปเพื่อตรวจด้วย Slip2Go ภายใน 30 นาทีหลังสร้างออเดอร์'],
  ['ใส่ไอดีผิดต้องทำอย่างไร','เปิดรายการของฉัน เลือกรายการที่รอร้านยืนยัน แล้วยกเลิกเพื่อทำรายการใหม่ ถ้าเริ่มดำเนินการแล้ว ให้ติดต่อร้านทาง LINE ทันทีพร้อมเลขรายการ'],
  ['ดูสถานะการเติมเกมได้ที่ไหน','เข้าสู่ระบบด้วยบัญชีเดิม เปิดบัญชีของฉัน แล้วเลือกประวัติการเติม กดรีเฟรชเพื่อดูสถานะล่าสุด หากต้องการสอบถามให้ส่งเลขรายการทาง LINE']
 ];
@@ -99,8 +99,8 @@ export default function Shop({area='shop'}:{area?:'shop'|'admin'|'account'}){
  {!admin&&area==='shop'&&contact}<button aria-label="เมนู" className="icon hamburger" onClick={()=>go('menu')}><Menu/></button></div></div></header>
  {area!=='shop'?(!ready?<main className="wrap gate">{error?<><p role="alert">{error}</p><button className="btn soft" onClick={setup}>ลองใหม่</button></>:<p>กำลังโหลดบัญชี…</p>}</main>:!me||area==='admin'&&!admin?
  <main className="wrap gate"><img src="/pup.webp" alt=""/><h1>{me?'เฉพาะเจ้าของร้าน':'เข้าสู่ระบบ BEKA SHOP'}</h1>
- <p>{me?'บัญชีนี้ไม่มีสิทธิ์จัดการร้าน':'ใช้บัญชี ChatGPT เพื่อบันทึกไอดีเกมและติดตามออเดอร์ทุกเครื่อง'}</p>
- {me?<a className="btn primary" href="/account">บัญชีของฉัน</a>:<a className="btn primary" href={signIn} target="_top">เข้าสู่ระบบด้วย ChatGPT</a>}</main>:
+ <p>{me?'บัญชีนี้ไม่มีสิทธิ์จัดการร้าน':'ใช้บัญชีอีเมล เพื่อบันทึกไอดีเกมและติดตามออเดอร์ทุกเครื่อง'}</p>
+ {me?<a className="btn primary" href="/account">บัญชีของฉัน</a>:<a className="btn primary" href={signIn} target="_top">เข้าสู่ระบบด้วยอีเมล</a>}</main>:
  <Dashboard area={area} me={me} onChange={MeState} request={request} active={list} revision={revision} live={isLive} connected={provider.configured} openShop={manage} openRelay={()=>openLink()} select={pick}
  showOrder={o=>{D(o);Tx('');Staff(area==='admin');go('receipt')}}/>):
  <main className="wrap">
@@ -149,6 +149,7 @@ export default function Shop({area='shop'}:{area?:'shop'|'admin'|'account'}){
  {staff&&current.member&&<p className="meta">{current.nickname} · {current.member}</p>}
  <p className="meta">{new Date(current.created).toLocaleString('th-TH')}{current.demo?' · รายการตัวอย่าง':''}</p>
  {details(byId(current.game),current.uid,current.region,current.item,current.price,!!current.demo)}
+ {!current.demo&&current.status===0&&<SlipReceipt key={current.id} id={current.id} staff={!!staff}/>}
  {staff&&current.provider_company&&<section className="partner">
  <b>wePAY · {current.provider_company}</b><p>ยอดแพ็กเกจ {current.provider_amount} บาท</p>
  {current.state?<><p>เลขอ้างอิง {current.dest_ref}</p><p>เลขธุรกรรม {current.transaction_id||'รอตรวจสอบ'} {current.code&&' · รหัส '+current.code}</p>
@@ -205,3 +206,20 @@ export default function Shop({area='shop'}:{area?:'shop'|'admin'|'account'}){
  </Dialog>}
  </>
 }
+function SlipReceipt({id,staff}:{id:string,staff:boolean}){
+ const [text,setText]=useState("กำลังตรวจสถานะ…");
+ const [open,setOpen]=useState(false);
+ const [busy,setBusy]=useState(false);
+ const url="/api/shop?slip="+encodeURIComponent(id);
+ useEffect(()=>{let active=true;fetch(url,{cache:"no-store"}).then(r=>r.json()).then(x=>{if(active){setText(x.verified?"ตรวจสลิปผ่านแล้ว · รอร้านตรวจสถานะการเติม":x.error||(x.expired?"หมดเวลาแนบสลิป กรุณาติดต่อร้าน":"ยังไม่ยืนยันการชำระเงิน"));setOpen(!staff&&!x.error&&!x.expired&&!x.verified)}}).catch(()=>{if(active)setText("ตรวจสถานะไม่ได้ กรุณาติดต่อร้าน")});return()=>{active=false}},[url,staff]);
+ return <section className="partner"><b>ตรวจสลิปด้วย Slip2Go</b><p role="status">{text}</p>
+ {open&&<><p>ยืนยันบัญชีรับเงินกับร้านทาง LINE ก่อนโอน แนบสลิปภายใน 30 นาทีหลังสร้างออเดอร์ รูปจะส่งให้ Slip2Go ตรวจสอบ</p>
+ <input aria-label="แนบสลิป JPG หรือ PNG" type="file" accept="image/png,image/jpeg" disabled={busy} onChange={async e=>{
+ const f=e.currentTarget.files?.[0];e.currentTarget.value="";if(!f)return;
+ if(f.size>4194304){setText("รูปต้องไม่เกิน 4 MB");return}
+ const data=new FormData();data.append("file",f);setBusy(true);setText("กำลังตรวจสลิป…");
+ try{const res=await fetch(url,{method:"POST",body:data});const x=await res.json();setText(x.verified?"ตรวจสลิปผ่านแล้ว รอร้านดำเนินการ":x.error||"กรุณาติดต่อร้าน ห้ามโอนซ้ำ");if(x.verified)setOpen(false)}
+ catch{setText("กรุณาติดต่อร้าน ห้ามโอนซ้ำ")}finally{setBusy(false)}
+ }}/></>}</section>
+}
+
