@@ -50,6 +50,7 @@ export async function dashboard({owner,admin,signed}:Identity,q:URLSearchParams)
  const page=Number(q.get('page')||0),search=(q.get('q')||'').trim(),filter=q.get('status')||'',people=q.get('tab')==='members';
  if(!Number.isSafeInteger(page)||page<0||page>1000000||search.length>80)return fail('กรุณาตรวจสอบการค้นหา');
  const offset=page*15;
+ const midnight=Math.floor((Date.now()+25200000)/86400000)*86400000-25200000;
  if(people&&!staff)return denied();
  const where:string[]=[],args:(string|number)[]=[];
  if(people){
@@ -59,9 +60,10 @@ export async function dashboard({owner,admin,signed}:Identity,q:URLSearchParams)
    where.push('m.paused=?');args.push(Number(filter))
   }
   const query=`SELECT m.code,m.nickname,m.joined,m.paused,
-   (SELECT count(*) FROM orders WHERE owner=m.owner) AS orders,
-   (SELECT coalesce(sum(price),0) FROM orders WHERE owner=m.owner AND status=2 AND demo=0) AS spent
-   FROM members m ${where.length?'WHERE '+where.join(' AND '):''} ORDER BY m.joined DESC,m.code LIMIT 16 OFFSET ?`;
+   (SELECT count(*) FROM orders WHERE owner=m.owner AND demo=0) AS orders,
+   (SELECT max(created) FROM orders WHERE owner=m.owner AND demo=0) AS last_order,
+   (SELECT round(coalesce(sum(price),0),2) FROM orders WHERE owner=m.owner AND status=2 AND demo=0) AS spent
+   FROM members m ${where.length?'WHERE '+where.join(' AND '):''} ORDER BY ${q.get('sort')==='spent'?'spent DESC,':q.get('sort')==='recent'?'last_order DESC,':''}m.joined DESC,m.code LIMIT 16 OFFSET ?`;
   const members=(await db().prepare(query).bind(...args,offset).all()).results;
   return json({members:members.slice(0,15),more:members.length>15})
  }
@@ -82,8 +84,11 @@ export async function dashboard({owner,admin,signed}:Identity,q:URLSearchParams)
  const fields=staff?',m.nickname,m.code AS member,o.provider_amount,o.provider_company,w.state,w.transaction_id,w.code,w.dest_ref':'';
  const joins=staff?' LEFT JOIN members m ON m.owner=o.owner LEFT JOIN wepay_jobs w ON w.order_id=o.id ':'';
  const sql='SELECT o.id,o.created,o.game,o.uid,o.region,o.item,o.price,o.status,o.demo'+fields+' FROM orders o '+joins+(where.length?' WHERE '+where.join(' AND '):'')+' ORDER BY o.created DESC,o.id LIMIT 16 OFFSET ?';
- const stats=`SELECT count(*) AS total, count(CASE WHEN status IN (0,1,5) THEN 1 END) AS pending,
-  count(CASE WHEN status=2 AND demo=0 THEN 1 END) AS done,coalesce(sum(CASE WHEN status=2 AND demo=0 THEN price ELSE 0 END),0) AS sales
+ const stats=`SELECT count(CASE WHEN demo=0 THEN 1 END) AS total, count(CASE WHEN demo=0 AND status IN (0,1,5) THEN 1 END) AS pending,
+  count(CASE WHEN demo=0 AND created>=${midnight} THEN 1 END) AS todayCount,
+  round(coalesce(sum(CASE WHEN demo=0 AND status=2 AND created>=${midnight} THEN price ELSE 0 END),0),2) AS todaySales,
+  count(CASE WHEN demo=0 AND status=5 THEN 1 END) AS review,
+  count(CASE WHEN status=2 AND demo=0 THEN 1 END) AS done,round(coalesce(sum(CASE WHEN status=2 AND demo=0 THEN price ELSE 0 END),0),2) AS sales
   ${staff?',(SELECT count(*) FROM members) AS users':''} FROM orders ${staff?'':'WHERE owner=?'}`;
  const [rows,summary]=await Promise.all([db().prepare(sql).bind(...args,offset).all(),(staff?db().prepare(stats):db().prepare(stats).bind(owner)).first()]);
  return json({summary,orders:rows.results.slice(0,15),more:rows.results.length>15})
