@@ -42,7 +42,49 @@ const send=(mode,confirm=password,from=origin)=>request(mode==='signup'?signup:l
   assert.deepEqual(JSON.parse(opts.body),{email,password});
   return Response.json({id:'example'});
  };
- assert.match(await (await send('signup')).text(),/โปรดตรวจอีเมล/);
+ const screen=await (await send('signup')).text();
+ assert.match(screen,/โปรดตรวจอีเมล/);
+ assert.match(screen,/autocomplete="one-time-code"/);
+ assert.match(screen,/action="\/verify-email"/);
+ assert.ok(!screen.includes(password));
+ const otpPage='/verify-email';
+ const verify=(otp,mode='verify',address=email,from=origin)=>request(otpPage,{
+  method:'POST',headers:{origin:from},body:new URLSearchParams({email:address,mode,otp})
+ });
+ const before=calls;
+ assert.equal((await request(otpPage)).status,200);
+ for(const otp of ['12345','1234567','12345x',''])assert.equal((await verify(otp)).status,400);
+ assert.equal((await verify('012345','verify',email,'https://other.invalid')).status,403);
+ assert.equal((await verify('012345','unknown')).status,400);
+ assert.doesNotMatch(await (await verify('1','verify','"><script>@example.com')).text(),/<script>/);
+ assert.equal(calls,before);
+ respond=(url,opts)=>{
+  assert.ok(url.endsWith('/resend'));
+  assert.deepEqual(JSON.parse(opts.body),{email,type:'signup'});
+  return Response.json({});
+ };
+ assert.equal((await verify('','resend')).status,200);
+ respond=()=>new Response('',{status:429});
+ assert.equal((await verify('','resend')).status,429);
+ assert.equal((await verify('012345')).status,429);
+ respond=()=>Response.json({code:'otp_expired'},{status:403});
+ const expired=await verify('012345');
+ assert.equal(expired.status,400);
+ assert.equal(expired.headers.get('set-cookie'),null);
+ assert.doesNotMatch(await expired.text(),/012345/);
+ respond=()=>Response.json({access_token:'example',user:{email:'other@example.invalid',email_confirmed_at:'yes'}});
+ assert.equal((await verify('012345')).status,400);
+ respond=(url,opts)=>{
+  assert.ok(url.endsWith('/verify'));
+  assert.deepEqual(JSON.parse(opts.body),{type:'email',email,token:'012345'});
+  return Response.json({access_token:'example',expires_in:3600,user:{email,email_confirmed_at:'yes'}});
+ };
+ const confirmed=await verify('012345');
+ assert.equal(confirmed.status,303);
+ assert.equal(confirmed.headers.get('location'),'/account');
+ assert.match(confirmed.headers.get('set-cookie'),/Secure; HttpOnly; SameSite=Lax/);
+ console.log('PASS: email OTP, resend, invalid/expired codes, rate limits, verified account redirect');
+
  respond=()=>{throw new DOMException('timeout','TimeoutError')};
  const timeout=await send('signup');
  assert.equal(timeout.status,504);
