@@ -47,10 +47,11 @@ export default function Shop({area='shop'}:{area?:'shop'|'admin'|'account'}){
  const [editgame,EditGame]=useState(games[0]),[newLine,L]=useState(''),[rows,Rows]=useState<Offer[]>([]),[saved,Saved]=useState(false);
  const [ip,IP]=useState(''),[host,Host]=useState(''),[notice,Notice]=useState('');
  const [provider,Provider]=useState<Connection>({configured:false,enabled:false,link:{ip:'',host:'',connected:false,tested:0,observed:''}}),[balance,Balance]=useState<number|null>(null),[tx,Tx]=useState(''),[checked,Checked]=useState<number[]|null>(null),[paid,Paid]=useState(false);
+ const [salesOpen,setSalesOpen]=useState(false);
  const start=useRef(0);const isLive=live(opt),list=games.filter(g=>!isLive||!!opt.offers[g.id]),items=packs(game,opt),selected=items[index];
  const visible=list.filter(g=>(!tab||(tab===1?g.id<6:fav.includes(g.id)))&&(!cat||g.category===cat)&&normal(g.name+' '+g.alias).includes(normal(q)));
  const go=(v:Panel|null)=>{V(v);E('');CopyDone(false);Saved(false)};
- function setup(){request().then(async v=>{const profile=v.me||(v.signed?(await request('',{action:'join'})).me:null);MeState(profile);O(v.options);A(v.admin);if(v.provider){Provider(v.provider);if(new URLSearchParams(location.search).has('wepay'))openLink(v.provider)}Ready(true);E('')}).catch(()=>E('โหลดข้อมูลร้านไม่ได้ กรุณาลองใหม่'))}
+ function setup(){request().then(async v=>{const profile=v.me||(v.signed?(await request('',{action:'join'})).me:null);MeState(profile);O(v.options);setSalesOpen(v.salesOpen===true);A(v.admin);if(v.provider){Provider(v.provider);if(new URLSearchParams(location.search).has('wepay'))openLink(v.provider)}Ready(true);E('')}).catch(()=>E('โหลดข้อมูลร้านไม่ได้ กรุณาลองใหม่'))}
  useEffect(()=>{try{F(JSON.parse(localStorage.getItem('beka-fav')||'[]'))}catch{}setup()},[]);
  function star(id:number){const s=fav.includes(id)?fav.filter(i=>i!==id):[...fav,id];F(s);try{localStorage.setItem('beka-fav',JSON.stringify(s))}catch{}}
  function browse(){if(area!=='shop'){location.href='/#games';return}T(0);C('');Q('');go(null);document.getElementById('games')?.scrollIntoView({behavior:'smooth'})}
@@ -104,6 +105,7 @@ export default function Shop({area='shop'}:{area?:'shop'|'admin'|'account'}){
  <Dashboard area={area} me={me} onChange={MeState} request={request} active={list} revision={revision} live={isLive} connected={provider.configured} openShop={manage} openRelay={()=>openLink()} select={pick}
  showOrder={o=>{D(o);Tx('');Staff(area==='admin');go('receipt')}}/>):
  <main className="wrap">
+ {!salesOpen&&<p className="note" role="status">ร้านยังไม่เปิดรับออเดอร์ กรุณาอย่าโอนเงิน · ดูเกมและราคาอ้างอิงได้ก่อน</p>}
  <section className={'hero tone'+slide} aria-label="แนะนำร้าน" onTouchStart={e=>start.current=e.touches[0].clientX} onTouchEnd={e=>{const d=e.changedTouches[0].clientX-start.current;if(Math.abs(d)>60)S((slide+(d<0?1:2))%3)}}>
  {slide===0?<img className="sky" src="/sky.webp" alt="น้องหมาเบก้าใส่หูฟังถือจอยเกม"/>:<img className="other" src={slide===1?'/slide6.webp':'/slide4.webp'} alt=""/>}
  <div className="intro" key={slide}><h1>{slides[slide][0]}<br/><span>{slides[slide][1]}</span></h1>
@@ -126,7 +128,7 @@ export default function Shop({area='shop'}:{area?:'shop'|'admin'|'account'}){
  <footer><div className="wrap bottom"><b>© BEKA SHOP</b><a href="/account">บัญชีของฉัน</a>{admin&&<a href="/admin">หลังบ้าน</a>}<button onClick={()=>go('guide')}>วิธีเติมเกม</button><button onClick={()=>go('help')}>คำถามที่พบบ่อย</button>{admin&&<><button onClick={()=>openLink()}>ตั้งค่า IP wePAY</button><button onClick={manage}><Store size={18}/>จัดการร้าน</button><button onClick={()=>orders(true)}>จัดการออเดอร์</button></>}</div></footer>
  {view&&<Dialog key={view} title={titles[view]} close={()=>!busy&&go(null)}>
  {view==='menu'&&<div className="menu"><a className="menuitem" href={me?'/account':signIn} target="_top"><UserRound/>{me?'บัญชีของฉัน':'เข้าสู่ระบบ'}</a>{admin&&<a className="menuitem" href="/admin"><LayoutDashboard/>หลังบ้าน</a>}{histButton}<button onClick={()=>go('guide')}><BookOpen/>วิธีเติมเกม</button><button onClick={()=>go('help')}><HelpCircle/>คำถามที่พบบ่อย</button>{admin&&<><button onClick={()=>openLink()}><SlidersHorizontal/>ตั้งค่า IP wePAY</button><button onClick={manage}><Store/>จัดการร้าน</button></>}{contact}</div>}
- {view==='guide'&&<><ol>{['เลือกเกมที่ต้องการเติม','กรอกไอดีผู้เล่นและเลือกเซิร์ฟเวอร์ให้ถูกต้อง','เลือกแพ็กเกจ ตรวจสอบข้อมูล แล้วบันทึกรายการ','เปิด LINE กดส่งข้อความให้ร้าน และรอยืนยันราคาก่อนชำระเงิน','เช็กสถานะได้ที่ “รายการของฉัน”'].map(x=><li key={x}>{x}</li>)}</ol><button className="btn primary wide" onClick={browse}>เลือกเกมเลย</button></>}
+ {view==='guide'&&<><ol>{['เลือกเกมที่ต้องการเติม','กรอกไอดีผู้เล่นและเลือกเซิร์ฟเวอร์ให้ถูกต้อง','เลือกแพ็กเกจ ตรวจสอบข้อมูล แล้วบันทึกรายการ','เปิด LINE กดส่งข้อความให้ร้าน และรอยืนยันราคาก่อนชำระเงิน','แนบสลิปในรายการเดิมภายใน 30 นาที เมื่อตรวจผ่าน ระบบจะส่งเติมอัตโนมัติ','เช็กสถานะได้ที่ “รายการของฉัน”'].map(x=><li key={x}>{x}</li>)}</ol><button className="btn primary wide" onClick={browse}>เลือกเกมเลย</button></>}
  {view==='help'&&<>{questions.map(([a,b])=><details key={a}><summary>{a}</summary><p>{b}</p></details>)}<div className="row"><Headphones/>คุยกับร้าน{contact}</div></>}
  {view==='select'&&<form onSubmit={e=>{e.preventDefault();if(!validReference(game,uid,region))return E('ตรวจสอบ '+game.label+(region?' และ'+extra(game.id):'')+' ให้ตรงกับข้อมูลในเกม');if(!selected)return E('กรุณาเลือกแพ็กเกจ');go('review')}}>
  <div className="selectedGame"><img src={'/games/'+game.id+'.webp'} alt=""/><div><h3>{game.name}</h3><p>{game.category}</p></div></div>
@@ -136,8 +138,8 @@ export default function Shop({area='shop'}:{area?:'shop'|'admin'|'account'}){
  <p className="idhelp">{idHint(game.id)}</p><h3>เลือกแพ็กเกจ</h3>
  <div className="packs">{items.map((it,k)=><button key={k} type="button" aria-pressed={index===k} onClick={()=>{I(k);E('')}}>{it.title}<strong>{money(it.price)}</strong>{index===k&&<Check size={16}/>}</button>)}</div>
  {!isLive&&<p className="note"><Info/>แพ็กเกจและราคาเป็นตัวอย่าง สอบถามราคาจริงกับร้านก่อนจ่ายเงิน</p>}
- {ready&&!me?<a href={signIn} target="_top" className="btn primary wide">เข้าสู่ระบบเพื่อสั่งซื้อ</a>:me?.paused?<p className="error">บัญชีนี้ถูกพักการสั่งซื้อ กรุณาติดต่อร้านทาง LINE</p>:<button disabled={!ready} className="btn primary wide">ตรวจสอบรายการ {selected&&money(selected.price)}</button>}</form>}
- {view==='review'&&<>{details(game,uid,region,selected.title,selected.price,!isLive)}<p className="note">ตรวจสอบไอดีให้ถูกต้อง ระบบจะบันทึกรายการให้ร้านตรวจสอบ ยังไม่มีการเรียกเก็บเงินหรือเติมเกมอัตโนมัติ</p><div className="row"><button className="btn soft" disabled={busy} onClick={()=>go('select')}>แก้ไข</button><button className="btn primary grow" disabled={busy} onClick={save}>{busy?'กำลังบันทึก…':isLive?'ยืนยันรายการ':'บันทึกรายการตัวอย่าง'}</button></div></>}
+ {!salesOpen||!isLive?<p className="note">ยังไม่เปิดรับชำระเงิน</p>:ready&&!me?<a href={signIn} target="_top" className="btn primary wide">เข้าสู่ระบบเพื่อสั่งซื้อ</a>:me?.paused?<p className="error">บัญชีนี้ถูกพักการสั่งซื้อ กรุณาติดต่อร้านทาง LINE</p>:<button disabled={!ready} className="btn primary wide">ตรวจสอบรายการ {selected&&money(selected.price)}</button>}</form>}
+ {view==='review'&&<>{details(game,uid,region,selected.title,selected.price,!isLive)}<p className="note">ตรวจสอบไอดีให้ถูกต้อง หลังยืนยัน ให้ตรวจบัญชีรับเงินกับร้านทาง LINE แล้วแนบสลิป เมื่อ Slip2Go ตรวจผ่าน ระบบจะส่งเติมเกมอัตโนมัติ</p><div className="row"><button className="btn soft" disabled={busy} onClick={()=>go('select')}>แก้ไข</button><button className="btn primary grow" disabled={busy} onClick={save}>{busy?'กำลังบันทึก…':isLive?'ยืนยันรายการ':'บันทึกรายการตัวอย่าง'}</button></div></>}
  {(view==='manage'||view==='history')&&<>
  <div className="row"><label className="search"><Search/><input value={query} placeholder="ค้นหาเลขรายการหรือเกม" onChange={e=>Query(e.target.value)}/></label><button className="icon" aria-label="รีเฟรช" disabled={busy} onClick={()=>orders(staff)}><RefreshCw/></button></div>
  {busy?<p>กำลังโหลด…</p>:!history.length?<div className="empty"><img src="/slide4.webp" alt=""/><h3>ยังไม่มีรายการ</h3><button onClick={browse} className="btn soft">เลือกเกม</button></div>:<>
@@ -192,7 +194,7 @@ export default function Shop({area='shop'}:{area?:'shop'|'admin'|'account'}){
  <label>LINE OA ID<input value={newLine} onChange={e=>L(e.target.value)} placeholder="@999zgyar"/></label>
  <label>เกมที่ต้องการแก้ไข<select value={editgame.id} onChange={e=>editor(byId(+e.target.value))}>{games.map(g=><option key={g.id} value={g.id}>{g.name}{opt.offers[g.id]?' • เปิดขาย':''}</option>)}</select></label>
  {service(editgame.id)?<div className="partner"><b>{service(editgame.id)?.code} · wePAY</b>
- <p>แพ็กเกจที่ตรวจสอบไว้ {available(editgame.id).length} รายการ ราคาเสนอเริ่มต้นปัดขึ้นเป็นบาทเต็ม โปรดกำหนดราคาขายเอง</p>
+ <p>แพ็กเกจที่ตรวจสอบไว้ {available(editgame.id).length} รายการ ราคาเริ่มต้นตามยอด wePAY แก้ราคาขายก่อนบันทึกได้</p>
  <button className="btn soft wide" disabled={busy} onClick={()=>run(async()=>{const res=await request('',{action:'availability',game:editgame.id});Checked(res.amounts)})}><RefreshCw size={17}/>เช็กสถานะบริการล่าสุด</button>
  {checked&&<p>พร้อมใช้ {checked.length} แพ็กเกจ</p>}
  <button className="btn soft wide" disabled={busy||checked?.length===0} onClick={()=>{Rows(available(editgame.id).filter(a=>!checked||checked.includes(a.amount!)).map(a=>({...a,price:rows.find(x=>x.amount===a.amount)?.price??a.price})));Saved(false)}}>โหลดชุดแพ็กเกจ wePAY ลงแบบฟอร์ม</button></div>:<p className="note">เกมนี้รับออเดอร์แบบดำเนินการเอง</p>}
@@ -213,12 +215,12 @@ function SlipReceipt({id,staff}:{id:string,staff:boolean}){
  const url="/api/shop?slip="+encodeURIComponent(id);
  useEffect(()=>{let active=true;fetch(url,{cache:"no-store"}).then(r=>r.json()).then(x=>{if(active){setText(x.verified?"ตรวจสลิปผ่านแล้ว · รอร้านตรวจสถานะการเติม":x.error||(x.expired?"หมดเวลาแนบสลิป กรุณาติดต่อร้าน":"ยังไม่ยืนยันการชำระเงิน"));setOpen(!staff&&!x.error&&!x.expired&&!x.verified)}}).catch(()=>{if(active)setText("ตรวจสถานะไม่ได้ กรุณาติดต่อร้าน")});return()=>{active=false}},[url,staff]);
  return <section className="partner"><b>ตรวจสลิปด้วย Slip2Go</b><p role="status">{text}</p>
- {open&&<><p>ยืนยันบัญชีรับเงินกับร้านทาง LINE ก่อนโอน แนบสลิปภายใน 30 นาทีหลังสร้างออเดอร์ รูปจะส่งให้ Slip2Go ตรวจสอบ</p>
+ {open&&<><p>ยืนยันบัญชีรับเงินกับร้านทาง LINE ก่อนโอน แนบสลิปภายใน 30 นาทีหลังสร้างออเดอร์ รูปจะส่งให้ Slip2Go ตรวจสอบและส่งเติมอัตโนมัติเมื่อตรวจผ่าน</p>
  <input aria-label="แนบสลิป JPG หรือ PNG" type="file" accept="image/png,image/jpeg" disabled={busy} onChange={async e=>{
  const f=e.currentTarget.files?.[0];e.currentTarget.value="";if(!f)return;
  if(f.size>4194304){setText("รูปต้องไม่เกิน 4 MB");return}
  const data=new FormData();data.append("file",f);setBusy(true);setText("กำลังตรวจสลิป…");
- try{const res=await fetch(url,{method:"POST",body:data});const x=await res.json();setText(x.verified?"ตรวจสลิปผ่านแล้ว รอร้านดำเนินการ":x.error||"กรุณาติดต่อร้าน ห้ามโอนซ้ำ");if(x.verified)setOpen(false)}
+ try{const res=await fetch(url,{method:"POST",body:data});const x=await res.json();setText(x.verified?(x.review?"ตรวจสลิปผ่านแล้ว กรุณาติดต่อร้านเพื่อตรวจสถานะ ห้ามโอนซ้ำ":"ตรวจสลิปผ่านแล้ว รอผลจาก wePAY ตรวจได้ในรายการของฉัน"):x.error||"กรุณาติดต่อร้าน ห้ามโอนซ้ำ");if(x.verified)setOpen(false)}
  catch{setText("กรุณาติดต่อร้าน ห้ามโอนซ้ำ")}finally{setBusy(false)}
  }}/></>}</section>
 }
