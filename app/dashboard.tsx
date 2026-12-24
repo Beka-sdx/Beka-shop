@@ -3,9 +3,9 @@ import {useEffect,useState} from 'react';
 import {Users,ReceiptText,LayoutDashboard,Settings2,Server,Gamepad2,UserRound,Search,RefreshCw,LogOut,Wallet,Clock3,CheckCircle2,Store,Trash2,Plus,Save,ShieldCheck,PauseCircle,PlayCircle,ChevronLeft,ChevronRight} from 'lucide-react';
 import {games,steps,extra,idHint,validReference,type Order,type Game} from './catalog';
 export type Player={game:number,uid:string,region:string};
-type Member={code:string,nickname:string,joined:number,paused:number,orders:number,spent:number};
+type Member={code:string,nickname:string,joined:number,paused:number,orders:number,spent:number,last_order:number|null};
 export type Me=Omit<Member,'orders'|'spent'>&{players:Player[],mail:string,admin:boolean};
-type Summary={total:number,sales:number,users:number,pending:number,done:number};
+type Summary={todaySales:number,todayCount:number,review:number,total:number,sales:number,users:number,pending:number,done:number};
 export type Result={summary:Summary,orders:(Order&{nickname?:string,member?:string})[],members:Member[],more:boolean,me:Me};
 type Props={
  me:Me,area:'admin'|'account',request:(path?:string,body?:unknown)=>Promise<Result>,onChange:(me:Me)=>void,
@@ -19,6 +19,7 @@ const signout=<a target="_top" href="/signout-with-chatgpt?return_to=%2F"><LogOu
 const err=(e:unknown)=>e instanceof Error?e.message:'ลองใหม่อีกครั้ง';
 export function Dashboard(p:Props){
  const {me,area,request}=p,staff=area==='admin';
+ const [sort,Sort]=useState('newest');
  const [tab,Tab]=useState('home'),[q,Q]=useState(''),[filter,Filter]=useState(''),[page,Page]=useState(0);
  const [refresh,Refresh]=useState(0),[data,Data]=useState<Result|null>(null),[loading,Loading]=useState(true);
  const [error,ErrorText]=useState(''),[ok,Ok]=useState(''),[saving,Saving]=useState(false);
@@ -36,11 +37,11 @@ export function Dashboard(p:Props){
   if(!home&&!orders&&!people)return;
   let active=true;Loading(true);Data(null);ErrorText('');
   const timer=setTimeout(()=>{
-   request('?'+new URLSearchParams({area,tab,page:String(page),q,status:filter})).then(r=>{if(active)Data(r)})
+   request('?'+new URLSearchParams({area,tab,sort,page:String(page),q,status:filter})).then(r=>{if(active)Data(r)})
     .catch(e=>{if(active)ErrorText(err(e))}).finally(()=>{if(active)Loading(false)})
   },q?230:0);
   return ()=>{active=false;clearTimeout(timer)}
- },[area,tab,page,q,filter,refresh,p.revision]);
+ },[area,tab,page,q,filter,refresh,p.revision,sort]);
  async function change(body:object,message:string){
   if(saving)return;
   Saving(true);ErrorText('');Ok('');
@@ -71,19 +72,23 @@ export function Dashboard(p:Props){
  {(orders||people||home)?<button className="icon" onClick={reload} disabled={loading} aria-label="รีเฟรชข้อมูล"><RefreshCw size={19}/></button>:<a className="btn soft" href="/">เลือกรายการเติม</a>}</div>
  {!staff&&!!me.paused&&<p className="error">บัญชีนี้ถูกพักการสั่งซื้อชั่วคราว ติดต่อร้านทาง LINE หากต้องการความช่วยเหลือ</p>}
  {home&&<><div className="welcome">
- <div><b>{staff?(p.live?'เปิดขาย '+p.active.length+' เกม':'ร้านอยู่ในโหมดตัวอย่าง'):'สวัสดี '+me.nickname}</b>
- <p>{staff?(p.connected?'ตรวจสอบบัญชี wePAY ผ่านแล้ว':'ยังไม่ได้เชื่อมบัญชี wePAY'):'รหัสสมาชิก '+me.code}</p>
- <div className="shortcuts">{staff?<><button onClick={p.openShop}><Settings2/>จัดการราคา</button><button onClick={p.openRelay}><Server/>wePAY</button></>:<><button onClick={()=>move('players')}><Gamepad2/>ไอดีเกม ({me.players.length})</button><button onClick={()=>move('profile')}><UserRound/>โปรไฟล์</button></>}</div></div>
+ <div><b>{staff?(p.live?'เปิดขาย '+p.active.length+' เกม':'ร้านยังไม่เปิดรับออเดอร์'):'สวัสดี '+me.nickname}</b>
+ <p>{staff?(p.connected?'ตั้งค่าการเชื่อมต่อ wePAY แล้ว':'ยังไม่ได้เชื่อมบัญชี wePAY'):'รหัสสมาชิก '+me.code}</p>
+ <div className="shortcuts">{staff?<a className="btn soft" href="/account">บัญชีของฉัน</a>:me.admin&&<a className="btn soft" href="/admin">เข้าหลังร้าน</a>}{staff?<><button onClick={p.openShop}><Settings2/>จัดการราคา</button><button onClick={p.openRelay}><Server/>wePAY</button></>:<><button onClick={()=>move('players')}><Gamepad2/>ไอดีเกม ({me.players.length})</button><button onClick={()=>move('profile')}><UserRound/>โปรไฟล์</button></>}</div></div>
  <img src={staff?'/slide6.webp':'/slide4.webp'} alt=""/></div>
  <div className="metrics">
  {card(staff?'ยอดขายรวม':'ยอดเติมสำเร็จ',stats?amount(stats.sales):'–',<Wallet/>)}
  {card('รายการทั้งหมด',stats?.total??'–',<ReceiptText/>)}
  {card('รอดำเนินการ',stats?.pending??'–',<Clock3/>)}
  {staff?card('สมาชิกทั้งหมด',stats?.users??'–',<Users/>):card('เติมสำเร็จ',stats?.done??'–',<CheckCircle2/>)}
- </div><p className="captionnote">ยอดเงินรวมเฉพาะรายการจริงที่เติมสำเร็จ</p></>}
+ </div><p className="captionnote">นับยอดเงินเฉพาะออเดอร์จริงที่เติมสำเร็จ</p>
+ <section className="box records" aria-label="สรุปวันนี้"><div className="boxhead"><h2>วันนี้ · เวลาไทย</h2><button onClick={()=>move('orders')}>ดูออเดอร์</button></div>
+ <p style={{padding:'12px 18px'}}>{stats?<><strong>{amount(stats.todaySales??0)}</strong> จากออเดอร์ที่สร้างวันนี้ · ทั้งหมด {stats.todayCount??0} รายการ</>:'กำลังโหลด…'}</p>
+ {!!stats?.review&&<button className="btn soft" onClick={()=>{move('orders');Filter('5')}}>รอตรวจสอบผลทุกวันรวม {stats.review} รายการ</button>}</section></>}
  {(orders||people)&&<div className="tools">
  <label className="search"><Search/><input type="search" maxLength={80} aria-label="ค้นหา" placeholder={people?'ชื่อหรือรหัสสมาชิก':staff?'เลขรายการ เกม ไอดี หรือสมาชิก':'เลขรายการ เกม หรือไอดี'} value={q} onChange={e=>{Q(e.target.value);Page(0);Pending(null)}}/></label>
  <select aria-label="กรองสถานะ" value={filter} onChange={e=>{Filter(e.target.value);Page(0);Pending(null)}}><option value="">ทุกสถานะ</option>{(people?['ปกติ','พักการสั่งซื้อ']:steps).map((s,i)=><option key={i} value={i}>{s}</option>)}</select></div>}
+ {people&&<label style={{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}}>เรียงสมาชิก<select aria-label="เรียงสมาชิก" value={sort} onChange={e=>{Sort(e.target.value);Page(0);Pending(null)}}><option value="newest">สมัครล่าสุด</option><option value="recent">สั่งซื้อล่าสุด</option><option value="spent">ยอดซื้อสูงสุด</option></select></label>}
  {pending&&people&&<div className="box pausing"><b>{pending.paused?'เปิดให้สั่งซื้ออีกครั้ง':'พักการสั่งซื้อ'} · {pending.nickname} ({pending.code})</b><p>{pending.paused?'สมาชิกจะสร้างออเดอร์ใหม่ได้อีกครั้ง':'สมาชิกจะยังดูรายการเดิมได้ แต่จะสั่งซื้อเพิ่มไม่ได้'}</p>
  <div className="shortcuts"><button disabled={saving} onClick={()=>Pending(null)}>ยกเลิก</button><button disabled={saving} className="btn primary" onClick={()=>change({action:'access',code:pending.code,paused:!pending.paused},'อัปเดตสิทธิ์สั่งซื้อแล้ว')}>ยืนยัน</button></div></div>}
  {error&&<p role="alert" className="error">{error}</p>}
@@ -93,7 +98,7 @@ export function Dashboard(p:Props){
  {loading?<p className="nocontent" role="status">กำลังโหลด…</p>:!data?<button className="btn soft" onClick={reload}>ลองอีกครั้ง</button>:people?<>
  {!data.members?.length&&<p className="nocontent">ไม่พบสมาชิก</p>}
  {data.members?.map(m=><div className="person" key={m.code}><div><b>{m.nickname}</b><small>{m.code} · {date(m.joined)}</small></div>
- <div><b>{amount(m.spent)}</b><small>{m.orders} รายการ</small></div>
+ <div><b>{amount(m.spent)}</b><small>{m.orders} รายการ</small><small>{m.last_order?'ล่าสุด '+date(m.last_order):'ยังไม่มีออเดอร์จริง'}</small></div>
  <button onClick={()=>move('orders',m.code)}>ดูออเดอร์</button>
  {m.code===me.code?<span className="pill s2">เจ้าของร้าน</span>:<button className={m.paused?'resume':'stop'} disabled={saving} onClick={()=>{Pending(m);Ok('');window.scrollTo({top:0})}}>{m.paused?<PlayCircle size={17}/>:<PauseCircle size={17}/>}{m.paused?'เปิดสั่งซื้อ':'พักการสั่งซื้อ'}</button>}
  {!!m.paused&&<span className="pill s3">พักการสั่งซื้อ</span>}</div>)}</>:<>
@@ -106,12 +111,12 @@ export function Dashboard(p:Props){
  {!home&&(data?.more||page>0)&&<div className="pager"><button disabled={!page||loading} onClick={()=>{Page(page-1);Pending(null)}}><ChevronLeft/>ก่อนหน้า</button><button disabled={!data?.more||loading} onClick={()=>{Page(page+1);Pending(null)}}>ถัดไป<ChevronRight/></button></div>}
  </div>}
  {tab==='profile'&&<form className="box editprofile" onSubmit={e=>{e.preventDefault();change({action:'profile',nickname:nick},'บันทึกโปรไฟล์แล้ว')}}>
- <h2>ข้อมูลสมาชิก</h2><div className="profilelines"><p><ShieldCheck size={19}/>เข้าสู่ระบบด้วย ChatGPT</p><b>{me.mail}</b><p>{me.code} · สมัครเมื่อ {date(me.joined)}</p></div>
+ <h2>ข้อมูลสมาชิก</h2><div className="profilelines"><p><ShieldCheck size={19}/>ยืนยันอีเมลสมาชิกแล้ว</p><b>{me.mail}</b><p>{me.code} · สมัครเมื่อ {date(me.joined)}</p></div>
  <label>ชื่อที่แสดง<input value={nick} maxLength={32} required onChange={e=>{Nick(e.target.value);Ok('')}}/></label>
  <button className="btn primary" disabled={saving||!nick.trim()||nick.trim()===me.nickname}><Save size={18}/>บันทึกชื่อ</button>
  </form>}
  {players&&<><form className="box editprofile" onSubmit={e=>{e.preventDefault();if(!validReference(game,uid,region)){ErrorText('ตรวจสอบไอดีและเซิร์ฟเวอร์ในเกม');return}change({action:'remember',game:game.id,uid,region},'บันทึกไอดี '+game.name+' แล้ว')}}>
- <h2>บันทึกไอดีสำหรับเติมครั้งถัดไป</h2><label>เกม<select value={game.id} onChange={e=>choose(gameById(+e.target.value),me.players.find(a=>a.game===+e.target.value))}>{games.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
+ <h2>บันทึกไอดีสำหรับเติมครั้งถัดไป</h2><label>เกม<select value={game.id} onChange={e=>choose(gameById(+e.target.value),me.players.find(a=>a.game===+e.target.value))}>{p.active.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
  <div className="fields"><label>{game.label}<input inputMode={game.label==='Player Tag'?'text':'numeric'} maxLength={25} required value={uid} onChange={e=>{Uid(e.target.value.trim());Ok('')}}/></label>
  {game.id===4||game.id===15?<label>{extra(game.id)}<input required maxLength={10} value={region} onChange={e=>Region(e.target.value.trim())}/></label>:game.regions.length>0&&<label>เซิร์ฟเวอร์<select required value={region} onChange={e=>Region(e.target.value)}><option value="">เลือกเซิร์ฟเวอร์</option>{game.regions.map(r=><option key={r}>{r}</option>)}</select></label>}</div>
  <p>{idHint(game.id)}</p>{saved&&<p>บันทึกใหม่จะแทนที่ไอดี {saved.uid} {saved.region}</p>}
