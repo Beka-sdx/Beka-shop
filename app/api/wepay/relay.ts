@@ -1,3 +1,4 @@
+import {db} from '../database';
 import {env} from 'cloudflare:workers';
 
 export class ProviderError extends Error {}
@@ -21,7 +22,7 @@ function domain(value:string){
  return host
 }
 export async function readLink():Promise<Link>{
- const raw=await env.DB.prepare('SELECT value FROM shop_settings WHERE id=?').bind(slot).first<string>('value');
+ const raw=await db.prepare('SELECT value FROM beka.shop_settings WHERE id=?').bind(slot).first<string>('value');
  return raw?JSON.parse(raw):{...empty}
 }
 export async function saveLink(ip:unknown,host:unknown):Promise<Link>{
@@ -29,7 +30,7 @@ export async function saveLink(ip:unknown,host:unknown):Promise<Link>{
  const next={...empty,ip:ip.trim(),host:domain(host.trim())};
  const old=await readLink();
  if(old.ip===next.ip&&old.host===next.host)return old;
- const saved=await env.DB.prepare("INSERT OR REPLACE INTO shop_settings(id,value) SELECT ?,? WHERE NOT EXISTS (SELECT 1 FROM wepay_jobs WHERE state IN ('pending','sending','review'))").bind(slot,JSON.stringify(next)).run();
+ const saved=await db.prepare("INSERT INTO beka.shop_settings(id,value) SELECT ?,? WHERE NOT EXISTS (SELECT 1 FROM beka.wepay_jobs WHERE state IN ('pending','sending','review')) ON CONFLICT(id) DO UPDATE SET value=excluded.value").bind(slot,JSON.stringify(next)).run();
  if(!saved.meta.changes)throw new ProviderError('มีรายการ wePAY ที่ยังไม่ทราบผล โปรดตรวจสอบก่อนเปลี่ยน IP');
  return next
 }
@@ -57,7 +58,7 @@ export async function relay(link:Link,fields:Record<string,string>){
  const body=JSON.stringify({at:Math.floor(Date.now()/1000),nonce,host:link.host,ip:link.ip,fields});
  const signature=await sign(body);
  try{
-  const res=await fetch(url,{method:'POST',redirect:'error',cache:'no-store',headers:{'Content-Type':'application/json','X-Beka-Signature':signature},body,signal:AbortSignal.timeout(16500)});
+  const res=await fetch(url,{method:'POST',redirect:'manual',cache:'no-store',headers:{'Content-Type':'application/json','X-Beka-Signature':signature},body,signal:AbortSignal.timeout(16500)});
   if(!res.ok||!res.headers.get('content-type')?.startsWith('application/json'))throw Error();
   const value=await res.json() as Reply;
   if(value.nonce!==nonce)throw Error();
@@ -85,7 +86,7 @@ export async function probe(){
    if(!next.connected&&code==='00000')notice='คำตอบยอดเงินไม่สมบูรณ์';
   }
  }catch(e){notice=e instanceof ProviderError?e.message:'ตรวจสอบการเชื่อมต่อไม่ได้'}
- const res=await env.DB.prepare('UPDATE shop_settings SET value=? WHERE id=? AND value=?').bind(JSON.stringify(next),slot,JSON.stringify(saved)).run();
+ const res=await db.prepare('UPDATE beka.shop_settings SET value=? WHERE id=? AND value=?').bind(JSON.stringify(next),slot,JSON.stringify(saved)).run();
  if(!res.meta.changes)throw new ProviderError('การตั้งค่าถูกเปลี่ยนในอีกหน้าต่าง กรุณาเปิดใหม่');
  return {link:next,notice,code};
 }

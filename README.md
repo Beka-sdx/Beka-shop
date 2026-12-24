@@ -1,8 +1,8 @@
 # BEKA SHOP
 
-Thai game top-up catalog with manual order confirmation through LINE OA. A sign-in identity matching the SHOP_OWNER secret controls prices and order status. All products and prices are samples until an owner publishes offers. Only explicitly enabled games appear once offers are published. Customer payment verification is manual. Fulfilment defaults to manual until the partner API is enabled. New orders require an authenticated Site account. Older device-only orders remain available through the original device history.
+Thai game top-up catalog with manual order confirmation through LINE OA. A sign-in identity matching the SHOP_OWNER secret controls prices and order status. All products and prices are samples until an owner publishes offers. Only explicitly enabled games appear once offers are published. Customer payment verification is manual. Fulfilment defaults to manual until the partner API is enabled. New orders require an authenticated Supabase account. Older device-only orders remain available through the original device history.
 
-Store settings and orders use D1 binding DB with the SQL migration under drizzle. Quick order history shows the 200 most recent records. The dashboard uses paginated search. Catalog data is in app/catalog.ts. The LINE fallback and initial ID are in app/page.tsx and app/catalog.ts.
+Use Supabase PostgreSQL for all shop data. See the [setup and migration guide](supabase/README-TH.md). Quick order history shows the 200 most recent records. The dashboard uses paginated search. Catalog data is in app/catalog.ts. The LINE fallback and initial ID are in app/page.tsx and app/catalog.ts.
 
 Run npm run dev for local development after preparing the database. Use npm run build for production. The app uses the Kanit and Nunito fonts and accompanying OFL licenses. Game icons come from the corresponding App Store listings and identify each product. Names and game marks belong to their respective publishers.
 
@@ -16,7 +16,7 @@ This version intentionally defaults to disabled. Owner pricing is independent of
 4. Verify customer funds independently before confirming the order. On the owner order screen check the player, region and service denomination. Confirming spends real partner credit. Acknowledgement is only pending. A notification triggers an authenticated get_output inquiry. Only verified matching references can finish the order. Admin can recheck via transaction number even when callback delivery is delayed.
 5. Never resend an uncertain purchase. If the initial response was lost, match the reference in provider history, then use the original transaction number to reconcile. A provider credit reversal is not a refund to the buyer. Handle refunds separately.
 
-Run node tests/wepay.cjs for in-memory tests with a fully mocked provider.
+Run node tests/auth.cjs for offline authentication checks.
 
 ## Approved IPv4 routing
 
@@ -24,8 +24,8 @@ Open /?wepay=1 as the owner. Saving an approved IP selects the relay for authent
 
 ## Accounts and administration
 
-Use /account for personal order history, profile, and saved player IDs (one per game). Sign-in and sign-out use the hosted ChatGPT identity. A signed-in visitor gets an automatically created member record on first load. Records are keyed by the Site user ID, never by nickname or the editable form. The email shown on the account comes from the signed-in request. Game IDs can be forgotten without changing orders. A saved ID still needs review when placing an order.
+Use /account for personal order history, profile, and saved player IDs (one per game). Sign-in and sign-out use Supabase Auth. A signed-in visitor gets an automatically created member record on first load. Records are keyed by the Supabase user ID, never by nickname or the editable form. The email shown on the account comes from the signed-in request. Game IDs can be forgotten without changing orders. A saved ID still needs review when placing an order.
 
-Use /admin for store metrics, all orders, member search and purchase suspension, product settings and wePAY controls. Only the authenticated SHOP_OWNER may administer the store. Purchase suspension blocks new orders, preserves access to old orders and keeps support available. Counts include samples except the fulfilled count and monetary totals, which include only completed non-demo orders. Shop access policy and partner activation are independent of membership. The migration in drizzle/0002_members.sql appends tables and indexes without replacing the order or partner data.
+Use /admin for store metrics, all orders, member search and purchase suspension, product settings and wePAY controls. Only the authenticated SHOP_OWNER matching SHOP_OWNER_ID may administer the store. Purchase suspension blocks new orders, preserves access to old orders and keeps support available. Counts include samples except the fulfilled count and monetary totals, which include only completed non-demo orders. Shop access policy and partner activation are independent of membership.
 
-Run node tests/wepay.cjs for isolated multi-user, sales, filtering, member permissions and provider tests.
+With TEST_DATABASE_URL pointing at an empty disposable local PostgreSQL cluster, run node tests/wepay.cjs for isolated multi-user, sales, filtering, member permissions and provider tests.
