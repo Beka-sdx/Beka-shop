@@ -68,7 +68,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
   if(!profile)throw Error('member');
   MeState(profile);A(v.admin);if(v.provider)Provider(v.provider);O(v.options);setSalesOpen(v.salesOpen===true);Ready(true);setMember(null);E('');
   const url=new URL(location.href);if(url.searchParams.has('auth')){url.searchParams.delete('auth');window.history.replaceState(window.history.state,'',url)}
-  if(pageArea==='shop'&&!view)location.assign('/account');
+  if(pageArea==='account')location.replace('/');
  }
  useEffect(()=>{
   if(!ready||opened.current)return;
@@ -118,13 +118,14 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  const details=(g:Game,id:string,zone:string,item:string,price:number,demo:boolean)=><div className="details"><div className="selectedGame"><img src={'/games/'+g.id+'.webp'} alt=""/><div><b>{g.name}</b><p>{item}</p></div></div><div>{g.label}<b>{id}</b></div>{zone&&<div>{extra(g.id)}<b>{zone}</b></div>}<div>{demo?'ราคาตัวอย่าง':'ยอดรวม'}<strong>{money(price)}</strong></div></div>;
  const reset=()=>{T(0);Q('');C('')};
  return <>
- <header><div className="wrap top">
+ <style>{navigationStyles}</style>
+ <header className="shopNav"><div className="wrap top">
  <a href={area==='shop'?'#':'/'} className="brand" onClick={()=>{reset();S(0)}}><img src="/pup.webp" alt=""/><span>BEKA <em>SHOP</em></span></a>
  {area==='shop'&&<nav><a href="#" onClick={()=>{reset();S(0)}}>หน้าแรก</a><button onClick={()=>go('guide')}>วิธีเติมเกม</button><button onClick={()=>go('help')}>คำถามที่พบบ่อย</button></nav>}
  <div className="actions">
  {area==='shop'?histButton:<a className="shoplink" href="/"><Store size={19}/>หน้าร้าน</a>}
- {admin&&area!=='admin'&&<a className="adminlink" href="/admin"><LayoutDashboard size={19}/>หลังบ้าน</a>}
- {area!=='account'&&<a className="accountlink" aria-label={me?'บัญชีของฉัน':'เข้าสู่ระบบ'} href="/account" aria-haspopup={!me?'dialog':undefined} onClick={e=>{if(!me){e.preventDefault();openMember()}}}><UserRound size={19}/><span>{me?'บัญชีของฉัน':'เข้าสู่ระบบ / สมัคร'}</span></a>}
+ {admin&&area!=='admin'&&<a className="adminlink" href="/admin" aria-label="เข้าหลังบ้าน" title="เข้าหลังบ้าน"><LayoutDashboard size={19}/><span>เข้าหลังบ้าน</span></a>}
+ {area!=='account'&&<a className="accountlink" aria-label={me?'บัญชีของฉัน · '+(admin?'Admin':'User'):'เข้าสู่ระบบ'} href="/account" aria-haspopup={!me?'dialog':undefined} onClick={e=>{if(!me){e.preventDefault();openMember()}}}><UserRound size={19}/><span>{me?'บัญชีของฉัน':'เข้าสู่ระบบ / สมัคร'}</span>{me&&<small className="roleLabel">{admin?'Admin':'User'}</small>}</a>}
  {!admin&&area==='shop'&&contact}<button aria-label="เมนู" className="icon hamburger" onClick={()=>go('menu')}><Menu/></button></div></div></header>
  {area!=='shop'?(!ready?<main className="wrap gate">{error?<><p role="alert">{error}</p><button className="btn soft" onClick={setup}>ลองใหม่</button></>:<p>กำลังโหลดบัญชี…</p>}</main>:!me||area==='admin'&&!admin?
  <main className="wrap gate"><img src="/pup.webp" alt=""/><h1>{me?'เฉพาะเจ้าของร้าน':area==='admin'?'หลังร้าน BEKA SHOP':'สมาชิก BEKA SHOP'}</h1>
@@ -155,7 +156,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  </main>}
  <footer><div className="wrap bottom"><b>© BEKA SHOP</b><a href="/account" onClick={e=>{if(!me){e.preventDefault();openMember()}}}>บัญชีของฉัน</a>{admin&&<a href="/admin">หลังบ้าน</a>}<button onClick={()=>go('guide')}>วิธีเติมเกม</button><button onClick={()=>go('help')}>คำถามที่พบบ่อย</button>{admin&&<><button onClick={()=>openLink()}>ตั้งค่า IP wePAY</button><button onClick={manage}><Store size={18}/>จัดการร้าน</button><button onClick={()=>orders(true)}>จัดการออเดอร์</button></>}</div></footer>
  {view&&<Dialog key={view} title={titles[view]} close={()=>!busy&&go(null)}>
- {view==='menu'&&<div className="menu"><a className="menuitem" href="/account" onClick={e=>{if(!me){e.preventDefault();openMember()}}}><UserRound/>{me?'บัญชีของฉัน':'เข้าสู่ระบบ'}</a>{admin&&<a className="menuitem" href="/admin"><LayoutDashboard/>หลังบ้าน</a>}{histButton}<button onClick={()=>go('guide')}><BookOpen/>วิธีเติมเกม</button><button onClick={()=>go('help')}><HelpCircle/>คำถามที่พบบ่อย</button>{admin&&<><button onClick={()=>openLink()}><SlidersHorizontal/>ตั้งค่า IP wePAY</button><button onClick={manage}><Store/>จัดการร้าน</button></>}{contact}</div>}
+ {view==='menu'&&<div className="menu"><a className="menuitem" href="/account" onClick={e=>{if(!me){e.preventDefault();openMember()}}}><UserRound/>{me?'บัญชีของฉัน':'เข้าสู่ระบบ'}</a>{admin&&<a className="menuitem" href="/admin"><LayoutDashboard/>เข้าหลังบ้าน</a>}{histButton}<button onClick={()=>go('guide')}><BookOpen/>วิธีเติมเกม</button><button onClick={()=>go('help')}><HelpCircle/>คำถามที่พบบ่อย</button>{admin&&<><button onClick={()=>openLink()}><SlidersHorizontal/>ตั้งค่า IP wePAY</button><button onClick={manage}><Store/>จัดการร้าน</button></>}{contact}</div>}
  {view==='guide'&&<><ol>{['เลือกเกมที่ต้องการเติม','กรอกไอดีผู้เล่นและเลือกเซิร์ฟเวอร์ให้ถูกต้อง','เลือกแพ็กเกจ ตรวจสอบข้อมูล แล้วบันทึกรายการ','เปิด LINE กดส่งข้อความให้ร้าน และรอยืนยันราคาก่อนชำระเงิน','แนบสลิปในรายการเดิมภายใน 30 นาที เมื่อตรวจผ่าน ระบบจะส่งเติมอัตโนมัติ','เช็กสถานะได้ที่ “รายการของฉัน”'].map(x=><li key={x}>{x}</li>)}</ol><button className="btn primary wide" onClick={browse}>เลือกเกมเลย</button></>}
  {view==='help'&&<>{questions.map(([a,b])=><details key={a}><summary>{a}</summary><p>{b}</p></details>)}<div className="row"><Headphones/>คุยกับร้าน{contact}</div></>}
  {view==='select'&&<form onSubmit={e=>{e.preventDefault();if(!validReference(game,uid,region))return E('ตรวจสอบ '+game.label+(region?' และ'+extra(game.id):'')+' ให้ตรงกับข้อมูลในเกม');if(!selected)return E('กรุณาเลือกแพ็กเกจ');go('review')}}>
@@ -349,4 +350,18 @@ dialog.beka-auth::backdrop{background:rgba(7,35,34,.52);backdrop-filter:blur(5px
 .beka-auth .ba-submit:hover{background:#006f50}.beka-auth .ba-link{display:flex;width:100%;min-height:40px;color:#067457;font-weight:500;font-size:14px;margin:0}.beka-auth .ba-link:hover{text-decoration:underline}
 .beka-auth p{margin:12px 0 0;font-size:14px}.beka-auth .ba-error,.beka-auth .ba-notice{padding:10px 12px;background:#e4f7ef;color:#006048;border-radius:10px}.beka-auth .ba-error{background:#fff1ee;color:#9b2b16}
 @media(max-width:480px),(max-height:700px){.beka-auth .ba-card{padding:16px 20px 12px}.beka-auth .ba-pup{width:58px;height:58px}.beka-auth h2{font-size:22px;margin-bottom:12px}.beka-auth .ba-toggle{margin-bottom:12px}.beka-auth label{margin-top:10px}.beka-auth .ba-submit{margin-top:16px}}
+`;
+
+const navigationStyles=`
+html{scroll-padding-top:90px}
+header.shopNav{position:sticky;top:0;z-index:30;background:#fff}
+.shopNav .roleLabel{font:700 11px/18px system-ui;border-radius:6px;background:#006d54;color:white;padding:1px 6px}
+.shopNav .actions .adminlink{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;background:#00785d;color:white;border-radius:12px;min-height:42px;padding:0 13px}
+.shopNav .adminlink:hover{background:#005c47}
+.beka-auth input::-ms-reveal{display:none!important}
+.beka-auth input::-ms-clear{display:none!important}
+@media(max-width:1230px){.shopNav .top{gap:16px}.shopNav .actions{gap:10px}.shopNav .actions .accountlink:has(.roleLabel) span{display:none}}
+@media(max-width:1100px){.shopNav .actions .adminlink span{display:none}.shopNav .actions .adminlink{width:40px;padding:0}}
+@media(max-width:650px){.shopNav .actions .roleLabel{display:none}.shopNav .actions:has(.adminlink) .history{display:none}.shopNav .actions{gap:6px}.shopNav .top{gap:5px}.shopNav .actions .adminlink{width:35px;min-height:36px}}
+@media(max-width:420px){.shopNav .top:has(.adminlink) .brand span{display:none}}
 `;
