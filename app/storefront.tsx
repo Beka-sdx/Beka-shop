@@ -1,7 +1,7 @@
 "use client";
 import {useState,useEffect,useRef,type ReactNode} from 'react';
 import {Dashboard,type Result,type Me,type Player} from './dashboard';
-import {UserRound,LayoutDashboard,Gamepad2,Heart,Flame,BookOpen,SlidersHorizontal,Search,Check,ReceiptText,MessageCircle,X,ChevronDown,ChevronRight,ChevronLeft,Copy,Store,RefreshCw,CircleCheck,Headphones,Trash2,Plus,Menu,HelpCircle,Info} from 'lucide-react';
+import {Eye,EyeOff,UserRound,LayoutDashboard,Gamepad2,Heart,Flame,BookOpen,SlidersHorizontal,Search,Check,ReceiptText,MessageCircle,X,ChevronDown,ChevronRight,ChevronLeft,Copy,Store,RefreshCw,CircleCheck,Headphones,Trash2,Plus,Menu,HelpCircle,Info} from 'lucide-react';
 import {games,steps,packs,validReference,idHint,extra,available,service,type Offer,initial,live,type Options,type Order,type Game} from './catalog';
 type Connection={link:{ip:string,host:string,observed:string,tested:number,connected:boolean},configured:boolean,enabled:boolean};
 type Panel='relay'|'pay'|'guide'|'select'|'review'|'history'|'receipt'|'setup'|'manage'|'help'|'menu'|'cancel'|'confirm';
@@ -36,10 +36,10 @@ function Dialog({close,title,children}:{close:()=>void,title:string,children:Rea
  return <dialog ref={ref} aria-label={title} onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===ref.current)close()}}><section className="paper">
  <div className="dialogHead"><h2>{title}</h2><button className="icon" aria-label="ปิด" onClick={close}><X/></button></div>{children}</section></dialog>
 }
-export default function Shop({area='shop'}:{area?:'shop'|'admin'|'account'}){
+export default function Shop({area:route='shop'}:{area?:'shop'|'admin'|'account'}){
  const [me,MeState]=useState<Me|null>(null),[revision,Revision]=useState(0);
  const refreshHub=()=>Revision(r=>r+1);
- const signIn='/login?return_to='+encodeURIComponent(area==='admin'?'/admin':'/account');
+
  const [slide,S]=useState(0),[tab,T]=useState(0),[cat,C]=useState(''),[q,Q]=useState(''),[fav,F]=useState<number[]>([]);
  const [view,V]=useState<Panel|null>(null),[game,G]=useState(games[0]),[index,I]=useState(-1),[uid,U]=useState(''),[region,R]=useState('');
  const [opt,O]=useState(initial),[admin,A]=useState(false),[ready,Ready]=useState(false),[busy,B]=useState(false),[error,E]=useState(''),[copied,CopyDone]=useState(false);
@@ -48,6 +48,34 @@ export default function Shop({area='shop'}:{area?:'shop'|'admin'|'account'}){
  const [ip,IP]=useState(''),[host,Host]=useState(''),[notice,Notice]=useState('');
  const [provider,Provider]=useState<Connection>({configured:false,enabled:false,link:{ip:'',host:'',connected:false,tested:0,observed:''}}),[balance,Balance]=useState<number|null>(null),[tx,Tx]=useState(''),[checked,Checked]=useState<number[]|null>(null),[paid,Paid]=useState(false);
  const [salesOpen,setSalesOpen]=useState(false);
+ const [member,setMember]=useState<MemberStep|null>(null);
+ const area=route==='account'&&ready&&!me?'shop':route;
+ const opened=useRef(false);
+ function openMember(mode:MemberStep='login'){
+  if(view==='menu')go(null);
+  setMember(mode);
+ }
+ function dismiss(){
+  setMember(null);
+  if(route==='account'&&!me){location.replace('/');return}
+  const url=new URL(location.href);
+  if(url.searchParams.has('auth')){url.searchParams.delete('auth');window.history.replaceState(window.history.state,'',url)}
+ }
+ async function complete(){
+  const v=await request();
+  if(!v.signed)throw Error('session');
+  const profile=v.me||(await request('',{action:'join'})).me;
+  if(!profile)throw Error('member');
+  MeState(profile);A(v.admin);if(v.provider)Provider(v.provider);O(v.options);setSalesOpen(v.salesOpen===true);Ready(true);setMember(null);E('');
+  const url=new URL(location.href);if(url.searchParams.has('auth')){url.searchParams.delete('auth');window.history.replaceState(window.history.state,'',url)}
+  if(route==='shop'&&!view)location.assign('/account');
+ }
+ useEffect(()=>{
+  if(!ready||opened.current)return;
+  opened.current=true;
+  const action=new URLSearchParams(location.search).get('auth');
+  if(!me&&(route==='account'||action==='login'||action==='signup'||action==='verify'))setMember(route==='admin'?'login':action==='signup'||action==='verify'?action:'login');
+ },[ready,me,route]);
  const start=useRef(0);const isLive=live(opt),list=games.filter(g=>!isLive||!!opt.offers[g.id]),items=packs(game,opt),selected=items[index];
  const visible=list.filter(g=>(!tab||(tab===1?g.id<6:fav.includes(g.id)))&&(!cat||g.category===cat)&&normal(g.name+' '+g.alias).includes(normal(q)));
  const go=(v:Panel|null)=>{V(v);E('');CopyDone(false);Saved(false)};
@@ -96,12 +124,12 @@ export default function Shop({area='shop'}:{area?:'shop'|'admin'|'account'}){
  <div className="actions">
  {area==='shop'?histButton:<a className="shoplink" href="/"><Store size={19}/>หน้าร้าน</a>}
  {admin&&area!=='admin'&&<a className="adminlink" href="/admin"><LayoutDashboard size={19}/>หลังบ้าน</a>}
- {area!=='account'&&<a className="accountlink" aria-label={me?'บัญชีของฉัน':'เข้าสู่ระบบ'} href={area==='admin'?signIn:'/account'} target="_top"><UserRound size={19}/><span>{me?'บัญชีของฉัน':'เข้าสู่ระบบ / สมัคร'}</span></a>}
+ {area!=='account'&&<a className="accountlink" aria-label={me?'บัญชีของฉัน':'เข้าสู่ระบบ'} href="/account" aria-haspopup={!me?'dialog':undefined} onClick={e=>{if(!me){e.preventDefault();openMember()}}}><UserRound size={19}/><span>{me?'บัญชีของฉัน':'เข้าสู่ระบบ / สมัคร'}</span></a>}
  {!admin&&area==='shop'&&contact}<button aria-label="เมนู" className="icon hamburger" onClick={()=>go('menu')}><Menu/></button></div></div></header>
  {area!=='shop'?(!ready?<main className="wrap gate">{error?<><p role="alert">{error}</p><button className="btn soft" onClick={setup}>ลองใหม่</button></>:<p>กำลังโหลดบัญชี…</p>}</main>:!me||area==='admin'&&!admin?
  <main className="wrap gate"><img src="/pup.webp" alt=""/><h1>{me?'เฉพาะเจ้าของร้าน':area==='admin'?'หลังร้าน BEKA SHOP':'สมาชิก BEKA SHOP'}</h1>
  <p>{me?'บัญชีนี้ไม่มีสิทธิ์จัดการร้าน':area==='admin'?'เข้าสู่ระบบด้วยบัญชีเจ้าของร้านเพื่อดูยอดขาย จัดการสมาชิก ออเดอร์ และราคาขาย':'บันทึกไอดีเกม ติดตามสถานะการเติม และดูประวัติการซื้อของคุณได้ทุกเครื่อง'}</p>
- {me?<a className="btn primary" href="/account">บัญชีของฉัน</a>:<div style={{display:'grid',gap:12,width:'min(100%,340px)',margin:'20px auto'}}><a className="btn primary" href={signIn} target="_top">{area==='admin'?'เข้าสู่ระบบแอดมิน':'เข้าสู่ระบบด้วยอีเมล'}</a>{area==='account'&&<a className="btn soft" href="/signup">สมัครสมาชิกใหม่</a>}<a href="/">กลับหน้าร้าน</a></div>}</main>:
+ {me?<a className="btn primary" href="/account">บัญชีของฉัน</a>:<div style={{display:'grid',gap:12,width:'min(100%,340px)',margin:'20px auto'}}><a className="btn primary" href="/login" onClick={e=>{e.preventDefault();openMember()}}>{area==='admin'?'เข้าสู่ระบบแอดมิน':'เข้าสู่ระบบด้วยอีเมล'}</a>{area==='account'&&<a className="btn soft" href="/signup" onClick={e=>{e.preventDefault();openMember('signup')}}>สมัครสมาชิกใหม่</a>}<a href="/">กลับหน้าร้าน</a></div>}</main>:
  <Dashboard area={area} me={me} onChange={MeState} request={request} active={list} revision={revision} live={isLive&&salesOpen} connected={provider.configured} openShop={manage} openRelay={()=>openLink()} select={pick}
  showOrder={o=>{D(o);Tx('');Staff(area==='admin');go('receipt')}}/>):
  <main className="wrap">
@@ -125,9 +153,9 @@ export default function Shop({area='shop'}:{area?:'shop'|'admin'|'account'}){
  {!visible.length&&<div className="empty"><img src="/slide4.webp" alt=""/><h3>{tab===2&&!q&&!cat?'ยังไม่มีเกมโปรด':'ไม่พบเกมที่ค้นหา'}</h3><p>{tab===2&&!q&&!cat?'แตะหัวใจที่รูปเกมเพื่อเก็บไว้ที่นี่':'ลองค้นหาด้วยชื่ออื่น หรือเลือกดูเกมทั้งหมด'}</p><button className="btn soft" onClick={reset}>ดูเกมทั้งหมด</button></div>}
  <section className="support"><img src="/mascot.webp" alt=""/><div><h2>หาเกมที่อยากเติมไม่เจอ?</h2><p>ส่งชื่อเกมมาถามน้องเบก้าได้เลย</p></div>{contact}</section>
  </main>}
- <footer><div className="wrap bottom"><b>© BEKA SHOP</b><a href="/account">บัญชีของฉัน</a>{admin&&<a href="/admin">หลังบ้าน</a>}<button onClick={()=>go('guide')}>วิธีเติมเกม</button><button onClick={()=>go('help')}>คำถามที่พบบ่อย</button>{admin&&<><button onClick={()=>openLink()}>ตั้งค่า IP wePAY</button><button onClick={manage}><Store size={18}/>จัดการร้าน</button><button onClick={()=>orders(true)}>จัดการออเดอร์</button></>}</div></footer>
+ <footer><div className="wrap bottom"><b>© BEKA SHOP</b><a href="/account" onClick={e=>{if(!me){e.preventDefault();openMember()}}}>บัญชีของฉัน</a>{admin&&<a href="/admin">หลังบ้าน</a>}<button onClick={()=>go('guide')}>วิธีเติมเกม</button><button onClick={()=>go('help')}>คำถามที่พบบ่อย</button>{admin&&<><button onClick={()=>openLink()}>ตั้งค่า IP wePAY</button><button onClick={manage}><Store size={18}/>จัดการร้าน</button><button onClick={()=>orders(true)}>จัดการออเดอร์</button></>}</div></footer>
  {view&&<Dialog key={view} title={titles[view]} close={()=>!busy&&go(null)}>
- {view==='menu'&&<div className="menu"><a className="menuitem" href="/account" target="_top"><UserRound/>{me?'บัญชีของฉัน':'เข้าสู่ระบบ'}</a>{admin&&<a className="menuitem" href="/admin"><LayoutDashboard/>หลังบ้าน</a>}{histButton}<button onClick={()=>go('guide')}><BookOpen/>วิธีเติมเกม</button><button onClick={()=>go('help')}><HelpCircle/>คำถามที่พบบ่อย</button>{admin&&<><button onClick={()=>openLink()}><SlidersHorizontal/>ตั้งค่า IP wePAY</button><button onClick={manage}><Store/>จัดการร้าน</button></>}{contact}</div>}
+ {view==='menu'&&<div className="menu"><a className="menuitem" href="/account" onClick={e=>{if(!me){e.preventDefault();openMember()}}}><UserRound/>{me?'บัญชีของฉัน':'เข้าสู่ระบบ'}</a>{admin&&<a className="menuitem" href="/admin"><LayoutDashboard/>หลังบ้าน</a>}{histButton}<button onClick={()=>go('guide')}><BookOpen/>วิธีเติมเกม</button><button onClick={()=>go('help')}><HelpCircle/>คำถามที่พบบ่อย</button>{admin&&<><button onClick={()=>openLink()}><SlidersHorizontal/>ตั้งค่า IP wePAY</button><button onClick={manage}><Store/>จัดการร้าน</button></>}{contact}</div>}
  {view==='guide'&&<><ol>{['เลือกเกมที่ต้องการเติม','กรอกไอดีผู้เล่นและเลือกเซิร์ฟเวอร์ให้ถูกต้อง','เลือกแพ็กเกจ ตรวจสอบข้อมูล แล้วบันทึกรายการ','เปิด LINE กดส่งข้อความให้ร้าน และรอยืนยันราคาก่อนชำระเงิน','แนบสลิปในรายการเดิมภายใน 30 นาที เมื่อตรวจผ่าน ระบบจะส่งเติมอัตโนมัติ','เช็กสถานะได้ที่ “รายการของฉัน”'].map(x=><li key={x}>{x}</li>)}</ol><button className="btn primary wide" onClick={browse}>เลือกเกมเลย</button></>}
  {view==='help'&&<>{questions.map(([a,b])=><details key={a}><summary>{a}</summary><p>{b}</p></details>)}<div className="row"><Headphones/>คุยกับร้าน{contact}</div></>}
  {view==='select'&&<form onSubmit={e=>{e.preventDefault();if(!validReference(game,uid,region))return E('ตรวจสอบ '+game.label+(region?' และ'+extra(game.id):'')+' ให้ตรงกับข้อมูลในเกม');if(!selected)return E('กรุณาเลือกแพ็กเกจ');go('review')}}>
@@ -138,7 +166,7 @@ export default function Shop({area='shop'}:{area?:'shop'|'admin'|'account'}){
  <p className="idhelp">{idHint(game.id)}</p><h3>เลือกแพ็กเกจ</h3>
  <div className="packs">{items.map((it,k)=><button key={k} type="button" aria-pressed={index===k} onClick={()=>{I(k);E('')}}>{it.title}<strong>{money(it.price)}</strong>{index===k&&<Check size={16}/>}</button>)}</div>
  {!isLive&&<p className="note"><Info/>แพ็กเกจและราคาเป็นตัวอย่าง สอบถามราคาจริงกับร้านก่อนจ่ายเงิน</p>}
- {!salesOpen||!isLive?<p className="note">ยังไม่เปิดรับชำระเงิน</p>:ready&&!me?<a href={signIn} target="_top" className="btn primary wide">เข้าสู่ระบบเพื่อสั่งซื้อ</a>:me?.paused?<p className="error">บัญชีนี้ถูกพักการสั่งซื้อ กรุณาติดต่อร้านทาง LINE</p>:<button disabled={!ready} className="btn primary wide">ตรวจสอบรายการ {selected&&money(selected.price)}</button>}</form>}
+ {!salesOpen||!isLive?<p className="note">ยังไม่เปิดรับชำระเงิน</p>:ready&&!me?<button type="button" onClick={()=>openMember()} className="btn primary wide">เข้าสู่ระบบเพื่อสั่งซื้อ</button>:me?.paused?<p className="error">บัญชีนี้ถูกพักการสั่งซื้อ กรุณาติดต่อร้านทาง LINE</p>:<button disabled={!ready} className="btn primary wide">ตรวจสอบรายการ {selected&&money(selected.price)}</button>}</form>}
  {view==='review'&&<>{details(game,uid,region,selected.title,selected.price,!isLive)}<p className="note">ตรวจสอบไอดีให้ถูกต้อง หลังยืนยัน ให้ตรวจบัญชีรับเงินกับร้านทาง LINE แล้วแนบสลิป เมื่อ Slip2Go ตรวจผ่าน ระบบจะส่งเติมเกมอัตโนมัติ</p><div className="row"><button className="btn soft" disabled={busy} onClick={()=>go('select')}>แก้ไข</button><button className="btn primary grow" disabled={busy} onClick={save}>{busy?'กำลังบันทึก…':isLive?'ยืนยันรายการ':'บันทึกรายการตัวอย่าง'}</button></div></>}
  {(view==='manage'||view==='history')&&<>
  <div className="row"><label className="search"><Search/><input value={query} placeholder="ค้นหาเลขรายการหรือเกม" onChange={e=>Query(e.target.value)}/></label><button className="icon" aria-label="รีเฟรช" disabled={busy} onClick={()=>orders(staff)}><RefreshCw/></button></div>
@@ -206,6 +234,7 @@ export default function Shop({area='shop'}:{area?:'shop'|'admin'|'account'}){
  {saved&&<p className="note"><CircleCheck/>บันทึกการตั้งค่าแล้ว</p>}</>}
  {error&&<p className="error" role="alert">{error}</p>}
  </Dialog>}
+ {member&&<MemberModal initialStep={member} staff={route==='admin'} onDismiss={dismiss} onSuccess={complete}/>} 
  </>
 }
 function SlipReceipt({id,staff}:{id:string,staff:boolean}){
@@ -224,3 +253,100 @@ function SlipReceipt({id,staff}:{id:string,staff:boolean}){
  catch{setText("กรุณาติดต่อร้าน ห้ามโอนซ้ำ")}finally{setBusy(false)}
  }}/></>}</section>
 }
+
+type MemberStep='login'|'signup'|'verify';
+function MemberModal({initialStep,staff,onDismiss,onSuccess}:{initialStep:MemberStep,staff:boolean,onDismiss:()=>void,onSuccess:()=>Promise<void>}){
+ const dialog=useRef<HTMLDialogElement>(null);
+ const [step,setStep]=useState(initialStep),[email,setEmail]=useState('');
+ const [message,setMessage]=useState(''),[bad,setBad]=useState(false),[busy,setBusy]=useState(false),[visible,reveal]=useState(false);
+ const signing=step==='signup',verify=step==='verify';
+ const title=staff?'เข้าสู่ระบบหลังร้าน':verify?'ยืนยันอีเมล':'สมาชิก BEKA SHOP';
+ const path=verify?'/verify-email':signing?'/signup':staff?'/login?return_to=/admin':'/login';
+ useEffect(()=>{
+  const el=dialog.current!,old=document.body.style.overflow;
+  const previous=document.activeElement as HTMLElement|null;
+  el.showModal();document.body.style.overflow='hidden';
+  return()=>{el.close();document.body.style.overflow=old;previous?.focus({preventScroll:true})};
+ },[]);
+ useEffect(()=>{const el=dialog.current!;el.scrollTop=0;el.querySelector<HTMLElement>(verify&&email?'input[name=otp]':'h2')?.focus({preventScroll:true})},[step]);
+ function change(s:MemberStep){setStep(s);setMessage('');setBad(false);reveal(false)}
+ function alertUser(s:string){setBad(true);setMessage(s)}
+ async function send(e:React.FormEvent<HTMLFormElement>){
+  e.preventDefault();if(busy)return;
+  const form=e.currentTarget;
+  const mode=(e.nativeEvent as SubmitEvent).submitter?.getAttribute('value')||step;
+  const fields=new URLSearchParams();
+  for(const [k,v] of new FormData(form))fields.set(k,String(v));
+  fields.set('mode',mode);fields.set('email',email.trim());
+  if(signing&&fields.get('password')!==fields.get('confirm'))return alertUser('รหัสผ่านทั้งสองช่องไม่ตรงกัน');
+  if(mode==='resend'&&!(form.elements.namedItem('email') as HTMLInputElement).reportValidity())return;
+  setBusy(true);setMessage('');setBad(false);
+  try{
+   const res=await fetch(path,{method:'POST',credentials:'same-origin',mode:'same-origin',headers:{Accept:'application/json','X-Beka-Modal':'1'},body:fields,cache:'no-store',signal:AbortSignal.timeout(20000)});
+   if(res.redirected&&res.ok&&['/account','/admin'].includes(new URL(res.url).pathname)){await onSuccess();return}
+   if(!res.headers.get('content-type')?.includes('application/json')){
+    const doc=new DOMParser().parseFromString(await res.text(),'text/html');
+    const status=doc.querySelector('[role=status]')?.textContent;
+    if(!status)throw Error();
+    if(doc.querySelector('form[action="/verify-email"]')&&!verify)change('verify');
+    else if(doc.querySelector('form[action^="/login"]')&&step!=='login')change('login');
+    setMessage(status);setBad(!res.ok);return;
+   }
+   const result=await res.json();
+   if(result.signed&&res.ok){await onSuccess();return}
+   if(result.step&&result.step!==step&&['login','signup','verify'].includes(result.step))change(result.step);
+   if(verify)(form.elements.namedItem('otp') as HTMLInputElement).value='';
+   setMessage(result.message||'กรุณาตรวจสอบข้อมูลแล้วลองใหม่');setBad(!res.ok);
+  }catch{alertUser('ยังยืนยันผลไม่ได้ กรุณาตรวจอีเมลหรือเข้าสู่ระบบอีกครั้ง')}
+  finally{setBusy(false)}
+ }
+ return <dialog ref={dialog} className="beka-auth" aria-labelledby="beka-title" onCancel={e=>{e.preventDefault();if(!busy)onDismiss()}} onClick={e=>{if(!busy&&e.target===e.currentTarget)onDismiss()}}>
+  <style>{authCSS}</style>
+  <section className="ba-card">
+   <button type="button" className="ba-close" aria-label="ปิดหน้าต่างสมาชิก" onClick={onDismiss} disabled={busy}><X size={21}/></button>
+   <img className="ba-pup" src="/pup.webp" alt=""/>
+   <h2 id="beka-title" tabIndex={-1}>{title}</h2>
+   {verify?<p className="ba-hint">กรอกรหัส 6 หลักที่ส่งไปยังอีเมลของคุณ</p>:!staff&&<div className="ba-toggle" role="group" aria-label="บัญชีสมาชิก">
+   <button type="button" disabled={busy} aria-pressed={!signing} onClick={()=>change('login')}>เข้าสู่ระบบ</button>
+   <button type="button" disabled={busy} aria-pressed={signing} onClick={()=>change('signup')}>สมัครสมาชิก</button></div>}
+   <form key={step} onSubmit={send} action={path} method="post" aria-busy={busy}>
+    <label htmlFor="ba-email">อีเมล</label><input id="ba-email" name="email" type="email" placeholder="name@example.com" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} readOnly={busy} required maxLength={254}/>
+    {verify?<><label htmlFor="ba-code">รหัสยืนยัน 6 หลัก</label><input id="ba-code" name="otp" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" minLength={6} maxLength={6} placeholder="000000" readOnly={busy} required/></>:<>
+     <label htmlFor="ba-pass">รหัสผ่าน</label><div className="ba-password"><input id="ba-pass" name="password" type={visible?'text':'password'} autoComplete={signing?'new-password':'current-password'} placeholder={signing?'อย่างน้อย 10 ตัวอักษร':'กรอกรหัสผ่าน'} minLength={signing?10:1} maxLength={128} readOnly={busy} required/>
+     <button type="button" aria-label={visible?'ซ่อนรหัสผ่าน':'แสดงรหัสผ่าน'} aria-pressed={visible} onClick={()=>reveal(!visible)}>{visible?<EyeOff size={19}/>:<Eye size={19}/>}</button></div>
+     {signing&&<><label htmlFor="ba-confirm">ยืนยันรหัสผ่าน</label><input id="ba-confirm" name="confirm" type={visible?'text':'password'} autoComplete="new-password" placeholder="กรอกรหัสผ่านอีกครั้ง" minLength={10} maxLength={128} readOnly={busy} required/></>}
+    </>}
+    {message&&<p className={bad?'ba-error':'ba-notice'} role={bad?'alert':'status'}>{message}</p>}
+    <button className="ba-submit" disabled={busy} name="mode" value={step} type="submit">{busy?'กำลังดำเนินการ…':verify?'ยืนยันการสมัคร':signing?'สมัครและรับรหัสทางอีเมล':staff?'เข้าสู่ระบบแอดมิน':'เข้าสู่ระบบ'}</button>
+    {verify&&<button type="submit" name="mode" value="resend" formNoValidate disabled={busy} className="ba-link">ส่งรหัสใหม่</button>}
+   </form>
+   {!staff&&<button className="ba-link" disabled={busy} onClick={()=>change(verify?'login':'verify')}>{verify?'กลับไปเข้าสู่ระบบ':'มีรหัสยืนยันแล้ว หรือขอรหัสใหม่'}</button>}
+  </section>
+ </dialog>
+}
+
+const authCSS=`
+dialog.beka-auth{position:fixed;inset:0;margin:auto;padding:0;width:min(428px,calc(100vw - 28px));max-width:none;max-height:calc(100dvh - 28px);overflow:auto;overscroll-behavior:contain;background:white;color:#103e37;border:0;border-radius:26px;box-shadow:0 24px 85px #062e304d;scrollbar-width:thin}
+dialog.beka-auth::backdrop{background:rgba(7,35,34,.52);backdrop-filter:blur(5px)}
+.beka-auth .ba-card{padding:22px 30px 19px;position:relative;background:linear-gradient(180deg,#eafaf3,white 155px);text-align:center;line-height:1.45}
+.beka-auth .ba-pup{display:block;object-fit:contain;width:78px;height:78px;margin:0 auto 5px}
+.beka-auth h2{font-size:24px;font-weight:750;color:#103e37;margin:0 0 16px;outline:0}
+.beka-auth button{font:inherit;cursor:pointer;background:transparent;color:inherit;border:0;border-radius:12px;padding:0;display:flex;align-items:center;justify-content:center}
+.beka-auth button:disabled{opacity:.62;cursor:wait}
+.beka-auth .ba-close{position:absolute;right:14px;top:14px;background:#ffffffde;width:38px;height:38px;box-shadow:0 2px 10px #15473d12}
+.beka-auth .ba-close:hover{background:#d9f3e8}
+.beka-auth .ba-toggle{display:grid;grid-template-columns:1fr 1fr;padding:4px;border-radius:15px;background:#edf6f3;margin-bottom:16px}
+.beka-auth .ba-toggle button{font-weight:600;color:#44655e;font-size:15px;min-height:40px}
+.beka-auth .ba-toggle [aria-pressed=true]{background:white;color:#007655;box-shadow:0 2px 7px #15473d1a}
+.beka-auth form{display:block;text-align:left;margin:0;padding:0}
+.beka-auth label{display:block;font-size:14px;font-weight:600;color:#174037;margin:13px 0 5px}
+.beka-auth input{box-sizing:border-box;display:block;width:100%;height:47px;margin:0;border:1px solid #cbded7;border-radius:12px;background:white;padding:0 13px;color:#113c35;font:inherit;font-size:16px;outline:none}
+.beka-auth input::placeholder{color:#758d85;font-size:14px}
+.beka-auth input:focus,.beka-auth button:focus-visible{border-color:#00835e;box-shadow:0 0 0 3px #00835e25;outline:1px solid #00835e}
+.beka-auth .ba-password{position:relative}.beka-auth .ba-password input{padding-right:48px}.beka-auth .ba-password button{position:absolute;right:2px;top:2px;width:43px;height:43px;color:#40665c}
+.beka-auth #ba-code{text-align:center;letter-spacing:.42em;font-size:22px;font-weight:600}
+.beka-auth .ba-submit{width:100%;min-height:49px;margin:20px 0 5px;background:#00855f;color:white;font-size:16px;font-weight:650}
+.beka-auth .ba-submit:hover{background:#006f50}.beka-auth .ba-link{display:flex;width:100%;min-height:40px;color:#067457;font-weight:500;font-size:14px;margin:0}.beka-auth .ba-link:hover{text-decoration:underline}
+.beka-auth p{margin:12px 0 0;font-size:14px}.beka-auth .ba-error,.beka-auth .ba-notice{padding:10px 12px;background:#e4f7ef;color:#006048;border-radius:10px}.beka-auth .ba-error{background:#fff1ee;color:#9b2b16}
+@media(max-width:480px),(max-height:700px){.beka-auth .ba-card{padding:16px 20px 12px}.beka-auth .ba-pup{width:58px;height:58px}.beka-auth h2{font-size:22px;margin-bottom:12px}.beka-auth .ba-toggle{margin-bottom:12px}.beka-auth label{margin-top:10px}.beka-auth .ba-submit{margin-top:16px}}
+`;
