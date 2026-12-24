@@ -58,7 +58,7 @@ export async function relay(link:Link,fields:Record<string,string>){
  const body=JSON.stringify({at:Math.floor(Date.now()/1000),nonce,host:link.host,ip:link.ip,fields});
  const signature=await sign(body);
  try{
-  const res=await fetch(url,{method:'POST',redirect:'error',cache:'no-store',headers:{'Content-Type':'application/json','X-Beka-Signature':signature},body,signal:AbortSignal.timeout(16500)});
+  const res=await fetch(url,{method:'POST',redirect:'manual',cache:'no-store',headers:{'Content-Type':'application/json','X-Beka-Signature':signature},body,signal:AbortSignal.timeout(16500)});
   if(!res.ok||!res.headers.get('content-type')?.startsWith('application/json'))throw Error();
   const value=await res.json() as Reply;
   if(value.nonce!==nonce)throw Error();

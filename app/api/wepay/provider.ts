@@ -42,7 +42,7 @@ async function post(fields:Record<string,string>){
   return v.data
  }
  if(!configured())throw new ProviderError('ยังไม่ได้ตั้งค่าบัญชี wePAY บนเซิร์ฟเวอร์');
- const res=await fetch(endpoint,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({...fields,username:env.WEPAY_USERNAME!.trim(),password_hash:env.WEPAY_PASSWORD_HASH!.toLowerCase()}),signal:AbortSignal.timeout(12000)});
+ const res=await fetch(endpoint,{method:'POST',redirect:'manual',headers:{'Content-Type':'application/json'},body:JSON.stringify({...fields,username:env.WEPAY_USERNAME!.trim(),password_hash:env.WEPAY_PASSWORD_HASH!.toLowerCase()}),signal:AbortSignal.timeout(12000)});
  if(!res.ok)throw new ProviderError('ไม่ได้รับผลยืนยันจาก wePAY');
  const a=await res.json() as Record<string,unknown>;
  if(!a||!/^\d{5}$/.test(String(a.code)))throw new ProviderError('รูปแบบผลตอบกลับไม่ถูกต้อง');
@@ -57,7 +57,7 @@ export async function balance(){
 export async function checkSource(game:number){
  const s=service(game);if(!s)throw new ProviderError('เกมนี้ไม่มีรหัสบริการ');
  await limit();
- const res=await fetch('https://www.wepay.in.th/comp_export.php?json',{redirect:'error',signal:AbortSignal.timeout(9000),cache:'no-store'});
+ const res=await fetch('https://www.wepay.in.th/comp_export.php?json',{redirect:'manual',signal:AbortSignal.timeout(9000),cache:'no-store'});
  if(!res.ok)throw new ProviderError('ตรวจสอบแค็ตตาล็อก wePAY ไม่สำเร็จ');
  type Product={price:number,description:string,product_availability:boolean};
  type Company={company_id:string,refs_format:{ref1:string},gameservers:{name:string,value:string}[],denomination:Product[]};

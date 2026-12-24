@@ -149,7 +149,7 @@ async function slipHandler(req:Request,id:string,identity:ReturnType<typeof iden
  form.append("file",file,file.type==="image/png"?"slip.png":"slip.jpg");
  form.append("payload",JSON.stringify({checkDuplicate:true,checkReceiver:[config.receiver],checkAmount:{type:"eq",amount:order.price.toFixed(2)},checkDate:{type:"gte",date:new Date(order.created).toISOString()}}));
  try{
-  const response=await fetch(config.origin+"/api/verify-slip/qr-image/info",{method:"POST",headers:{Authorization:"Bearer "+config.secret},body:form,redirect:"error",signal:AbortSignal.timeout(13000)});
+  const response=await fetch(config.origin+"/api/verify-slip/qr-image/info",{method:"POST",headers:{Authorization:"Bearer "+config.secret},body:form,redirect:"manual",signal:AbortSignal.timeout(13000)});
   const result=await response.json() as any;
   if(!response.ok||String(result.code)!=="200200"||!verifiedSlip(result.data,order.price,order.created,Date.now()))return fail("ยังยืนยันสลิปไม่ได้ กรุณาติดต่อร้านพร้อมเลขออเดอร์ ห้ามโอนซ้ำ",422);
   const r=await db.locked(id,db.prepare("INSERT INTO beka.beka_receipts(order_id,trans_ref,price,transferred,verified) SELECT id,?,price,?,? FROM beka.orders WHERE id=? AND owner=? AND price=? AND status=0 AND demo=0 ON CONFLICT DO NOTHING").bind(result.data.transRef,Date.parse(result.data.dateTime),Date.now(),id,identity.owner,order.price));

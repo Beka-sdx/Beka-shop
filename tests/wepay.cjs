@@ -14,7 +14,7 @@ async function mock(url,opt){
  if(url==='https://pay.example.org/beka-wepay.php'){
   const req=JSON.parse(opt.body);
   a.equal(signing.verify(null,Buffer.from(opt.body),testKeys.publicKey,Buffer.from(opt.headers['X-Beka-Signature'],'base64')),true);
-  a.equal(opt.redirect,'error');a.equal(req.host,'pay.example.org');a.equal(req.ip,'8.8.8.8');
+  a.equal(opt.redirect,'manual');a.equal(req.host,'pay.example.org');a.equal(req.ip,'8.8.8.8');
   a.deepEqual(req.fields,{type:'balance_inquiry'});a.doesNotMatch(opt.body,/username|password/);
   signed++;
   if(gatewayMode==='mismatch')return Response.json({nonce:req.nonce,ip:'1.1.1.1',error:'IP_MISMATCH'});
