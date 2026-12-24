@@ -17,30 +17,41 @@ main{width:min(420px,100%);padding:30px;background:white;border:1px solid #f1ddc
 a{color:#92411a}strong{font-size:22px;color:#c64c09}h1{font-size:25px;margin:10px 0}input,button{display:block;width:100%;padding:12px;border:1px solid #d9c8bc;border-radius:12px;margin:4px 0 14px;font:inherit}
 button{background:#993612;color:white;font-weight:bold;cursor:pointer;border:none}button+button{color:#81300c;background:#fff0da}p{color:#81401f}</style>
 <main><strong>BEKA SHOP</strong><h1>${next==='/admin'?'เข้าสู่ระบบหลังร้าน':register?'สมัครสมาชิกใหม่':'เข้าสู่ระบบสมาชิก'}</h1><p role="status">${message}</p>
-${show?`<form method="post" action="/signin-with-chatgpt?return_to=${next}${register?"&amp;mode=signup":""}">
+${show?`<form method="post" action="${register?"/signup":"/login?return_to="+next}">
 <label>อีเมล<input name="email" type="email" autocomplete="email" maxlength="254" required></label>
 <label>รหัสผ่าน<input name="password" type="password" autocomplete="${register?'new-password':'current-password'}" maxlength="128" required></label>
 ${register?'<label>ยืนยันรหัสผ่าน<input type="password" name="confirm" autocomplete="new-password" minlength="10" maxlength="128" required></label><p>ใช้รหัสผ่านอย่างน้อย 10 ตัวอักษร แล้วยืนยันอีเมลก่อนเข้าสู่ระบบ</p>':''}
 <button name="mode" value="${register?'signup':'login'}">${register?'สมัครสมาชิก':'เข้าสู่ระบบ'}</button></form>`:""}
-<p>${next==='/admin'?'<a href="/account">ไปหน้าสมาชิก</a>':register?'<a href="/signin-with-chatgpt?return_to=/account">มีบัญชีแล้ว เข้าสู่ระบบ</a>':'<a href="/signin-with-chatgpt?mode=signup">สมัครสมาชิกใหม่</a>'}</p>
+<p>${next==='/admin'?'<a href="/account">ไปหน้าสมาชิก</a>':register?'<a href="/login">มีบัญชีแล้ว เข้าสู่ระบบ</a>':'<a href="/signup">สมัครสมาชิกใหม่</a>'}</p>
 <a href="/">กลับหน้าร้าน</a></main></html>`,{status:code,headers:{...secure,"Content-Type":"text/html; charset=utf-8","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"}});
 }
 async function handle(req:Request, config:Config, forward:(request:Request)=>Promise<Response>) {
-  const u=new URL(req.url), sign=u.pathname==="/signin-with-chatgpt";
-  const next=u.searchParams.get("return_to")==="/admin"?"/admin":"/account";
+  const u=new URL(req.url), legacy=u.pathname==="/signin-with-chatgpt";
+  const sign=legacy||u.pathname==="/signup"||u.pathname==="/login";
+  const next=u.pathname!=="/signup"&&u.searchParams.get("return_to")==="/admin"?"/admin":"/account";
   const host=(config.SUPABASE_URL||"").trim().replace(/\/$/,""), key=config.SUPABASE_PUBLISHABLE_KEY?.trim()||"";
   const ready=/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(host)&&key.startsWith("sb_publishable_");
   const token=req.headers.get("cookie")?.split(/;\s*/).find(x=>x.startsWith(cookie+"="))?.slice(cookie.length+1)||"";
   async function auth(path:string, data?:object, jwt?:string){
     return fetch(host+"/auth/v1/"+path,{method:data?"POST":"GET",headers:{apikey:key,"Content-Type":"application/json",...(jwt?{Authorization:"Bearer "+jwt}:{})},body:data?JSON.stringify(data):undefined,redirect:"manual",signal:AbortSignal.timeout(15000)});
   }
-  if(u.pathname==="/signout-with-chatgpt"){
+  if(u.pathname==="/logout"||u.pathname==="/signout-with-chatgpt"){
     if(ready&&token)await auth("logout?scope=local",{},token).catch(()=>null);
     return redirect("/");
   }
   if(sign){
-    const reg=next!=="/admin"&&u.searchParams.get("mode")==="signup";
-    if(!ready)return form(next,"กำลังเชื่อมต่อระบบสมาชิก ขณะนี้ยังไม่เปิดให้สมัครหรือเข้าสู่ระบบ",503,false,reg);
+    const reg=u.pathname==="/signup"||(legacy&&next!=="/admin"&&u.searchParams.get("mode")==="signup");
+    if(legacy&&req.method==="GET"){
+      const location=reg?"/signup":next==="/admin"?"/login?return_to=/admin":"/login";
+      return new Response(null,{status:302,headers:{...secure,Location:location}});
+    }
+    if(!ready){
+      console.error("auth.config",{
+        url:!host?"missing":/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(host)?"ok":"invalid",
+        key:!key?"missing":key.startsWith("sb_publishable_")?"ok":"invalid"
+      });
+      return form(next,"ระบบสมาชิกยังไม่พร้อม กรุณาติดต่อร้าน",503,false,reg);
+    }
     if(req.method==="GET")return form(next,"",200,true,reg);
     if(req.method!=="POST"||req.headers.get("origin")!==u.origin||!req.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded"))return form(next,"ตรวจสอบที่มาของแบบฟอร์มไม่ได้ กรุณาเปิดหน้านี้ใหม่จากเว็บไซต์ BEKA SHOP",403,false,reg);
     if(Number(req.headers.get("content-length")||0)>4096)return form(next,"ข้อมูลยาวเกินกำหนด",413,true,reg);

@@ -15,7 +15,7 @@ type Props={
 const amount=(n:number)=>'฿'+n.toLocaleString('en-US');
 const date=(t:number,clock=false)=>new Date(t).toLocaleString('th-TH',{dateStyle:'medium',timeStyle:clock?'short':undefined,timeZone:'Asia/Bangkok'});
 const gameById=(id:number)=>games.find(g=>g.id===id)!;
-const signout=<a target="_top" href="/signout-with-chatgpt?return_to=%2F"><LogOut size={19}/>ออกจากระบบ</a>;
+const signout=<a target="_top" href="/logout?return_to=%2F"><LogOut size={19}/>ออกจากระบบ</a>;
 const err=(e:unknown)=>e instanceof Error?e.message:'ลองใหม่อีกครั้ง';
 export function Dashboard(p:Props){
  const {me,area,request}=p,staff=area==='admin';

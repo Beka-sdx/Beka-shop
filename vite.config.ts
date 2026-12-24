@@ -48,6 +48,7 @@ export default defineConfig(async () => {
         inspectorPort: false,
         config: {
           main: "./worker/index.ts",
+          keep_vars: true,
           ...(hyperdriveId ? { hyperdrive: [{ binding: "HYPERDRIVE", id: hyperdriveId }] } : {}),
           compatibility_flags: ["nodejs_compat"],
         },
