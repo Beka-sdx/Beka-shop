@@ -10,7 +10,7 @@ import {ProviderError,readLink,relay,relayIssue,probe,saveLink,type Link} from '
 export {ProviderError};
 export async function status(link?:Link){
  const routing=link||await readLink();
- const ready=routing.ip?routing.connected&&!!env.BEKA_RELAY_SIGNING_KEY:configured();
+ const ready=routing.ip?routing.connected&&(routing.host==='fixie'||!!env.BEKA_RELAY_SIGNING_KEY):configured();
  return {link:routing,configured:ready,enabled:ready&&env.WEPAY_LIVE==='enabled'}
 }
 export async function setRoute(ip:unknown,host:unknown){
