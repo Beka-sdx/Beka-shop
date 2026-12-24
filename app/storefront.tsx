@@ -36,7 +36,7 @@ function Dialog({close,title,children}:{close:()=>void,title:string,children:Rea
  return <dialog ref={ref} aria-label={title} onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===ref.current)close()}}><section className="paper">
  <div className="dialogHead"><h2>{title}</h2><button className="icon" aria-label="ปิด" onClick={close}><X/></button></div>{children}</section></dialog>
 }
-export default function Shop({area:route='shop'}:{area?:'shop'|'admin'|'account'}){
+export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'account'}){
  const [me,MeState]=useState<Me|null>(null),[revision,Revision]=useState(0);
  const refreshHub=()=>Revision(r=>r+1);
 
@@ -49,7 +49,7 @@ export default function Shop({area:route='shop'}:{area?:'shop'|'admin'|'account'
  const [provider,Provider]=useState<Connection>({configured:false,enabled:false,link:{ip:'',host:'',connected:false,tested:0,observed:''}}),[balance,Balance]=useState<number|null>(null),[tx,Tx]=useState(''),[checked,Checked]=useState<number[]|null>(null),[paid,Paid]=useState(false);
  const [salesOpen,setSalesOpen]=useState(false);
  const [member,setMember]=useState<MemberStep|null>(null);
- const area=route==='account'&&ready&&!me?'shop':route;
+ const area=pageArea==='account'&&ready&&!me?'shop':pageArea;
  const opened=useRef(false);
  function openMember(mode:MemberStep='login'){
   if(view==='menu')go(null);
@@ -57,7 +57,7 @@ export default function Shop({area:route='shop'}:{area?:'shop'|'admin'|'account'
  }
  function dismiss(){
   setMember(null);
-  if(route==='account'&&!me){location.replace('/');return}
+  if(pageArea==='account'&&!me){location.replace('/');return}
   const url=new URL(location.href);
   if(url.searchParams.has('auth')){url.searchParams.delete('auth');window.history.replaceState(window.history.state,'',url)}
  }
@@ -68,14 +68,14 @@ export default function Shop({area:route='shop'}:{area?:'shop'|'admin'|'account'
   if(!profile)throw Error('member');
   MeState(profile);A(v.admin);if(v.provider)Provider(v.provider);O(v.options);setSalesOpen(v.salesOpen===true);Ready(true);setMember(null);E('');
   const url=new URL(location.href);if(url.searchParams.has('auth')){url.searchParams.delete('auth');window.history.replaceState(window.history.state,'',url)}
-  if(route==='shop'&&!view)location.assign('/account');
+  if(pageArea==='shop'&&!view)location.assign('/account');
  }
  useEffect(()=>{
   if(!ready||opened.current)return;
   opened.current=true;
   const action=new URLSearchParams(location.search).get('auth');
-  if(!me&&(route==='account'||action==='login'||action==='signup'||action==='verify'))setMember(route==='admin'?'login':action==='signup'||action==='verify'?action:'login');
- },[ready,me,route]);
+  if(!me&&(pageArea==='account'||action==='login'||action==='signup'||action==='verify'))setMember(pageArea==='admin'?'login':action==='signup'||action==='verify'?action:'login');
+ },[ready,me,pageArea]);
  const start=useRef(0);const isLive=live(opt),list=games.filter(g=>!isLive||!!opt.offers[g.id]),items=packs(game,opt),selected=items[index];
  const visible=list.filter(g=>(!tab||(tab===1?g.id<6:fav.includes(g.id)))&&(!cat||g.category===cat)&&normal(g.name+' '+g.alias).includes(normal(q)));
  const go=(v:Panel|null)=>{V(v);E('');CopyDone(false);Saved(false)};
@@ -234,7 +234,7 @@ export default function Shop({area:route='shop'}:{area?:'shop'|'admin'|'account'
  {saved&&<p className="note"><CircleCheck/>บันทึกการตั้งค่าแล้ว</p>}</>}
  {error&&<p className="error" role="alert">{error}</p>}
  </Dialog>}
- {member&&<MemberModal initialStep={member} staff={route==='admin'} onDismiss={dismiss} onSuccess={complete}/>} 
+ {member&&<MemberModal initialStep={member} staff={pageArea==='admin'} onDismiss={dismiss} onSuccess={complete}/>} 
  </>
 }
 function SlipReceipt({id,staff}:{id:string,staff:boolean}){
