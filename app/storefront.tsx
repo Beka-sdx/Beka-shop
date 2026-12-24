@@ -39,7 +39,7 @@ function Dialog({close,title,children}:{close:()=>void,title:string,children:Rea
 export default function Shop({area='shop'}:{area?:'shop'|'admin'|'account'}){
  const [me,MeState]=useState<Me|null>(null),[revision,Revision]=useState(0);
  const refreshHub=()=>Revision(r=>r+1);
- const signIn='/signin-with-chatgpt?return_to='+encodeURIComponent(area==='admin'?'/admin':'/account');
+ const signIn='/login?return_to='+encodeURIComponent(area==='admin'?'/admin':'/account');
  const [slide,S]=useState(0),[tab,T]=useState(0),[cat,C]=useState(''),[q,Q]=useState(''),[fav,F]=useState<number[]>([]);
  const [view,V]=useState<Panel|null>(null),[game,G]=useState(games[0]),[index,I]=useState(-1),[uid,U]=useState(''),[region,R]=useState('');
  const [opt,O]=useState(initial),[admin,A]=useState(false),[ready,Ready]=useState(false),[busy,B]=useState(false),[error,E]=useState(''),[copied,CopyDone]=useState(false);
@@ -101,7 +101,7 @@ export default function Shop({area='shop'}:{area?:'shop'|'admin'|'account'}){
  {area!=='shop'?(!ready?<main className="wrap gate">{error?<><p role="alert">{error}</p><button className="btn soft" onClick={setup}>ลองใหม่</button></>:<p>กำลังโหลดบัญชี…</p>}</main>:!me||area==='admin'&&!admin?
  <main className="wrap gate"><img src="/pup.webp" alt=""/><h1>{me?'เฉพาะเจ้าของร้าน':area==='admin'?'หลังร้าน BEKA SHOP':'สมาชิก BEKA SHOP'}</h1>
  <p>{me?'บัญชีนี้ไม่มีสิทธิ์จัดการร้าน':area==='admin'?'เข้าสู่ระบบด้วยบัญชีเจ้าของร้านเพื่อดูยอดขาย จัดการสมาชิก ออเดอร์ และราคาขาย':'บันทึกไอดีเกม ติดตามสถานะการเติม และดูประวัติการซื้อของคุณได้ทุกเครื่อง'}</p>
- {me?<a className="btn primary" href="/account">บัญชีของฉัน</a>:<div style={{display:'grid',gap:12,width:'min(100%,340px)',margin:'20px auto'}}><a className="btn primary" href={signIn} target="_top">{area==='admin'?'เข้าสู่ระบบแอดมิน':'เข้าสู่ระบบด้วยอีเมล'}</a>{area==='account'&&<a className="btn soft" href="/signin-with-chatgpt?mode=signup">สมัครสมาชิกใหม่</a>}<a href="/">กลับหน้าร้าน</a></div>}</main>:
+ {me?<a className="btn primary" href="/account">บัญชีของฉัน</a>:<div style={{display:'grid',gap:12,width:'min(100%,340px)',margin:'20px auto'}}><a className="btn primary" href={signIn} target="_top">{area==='admin'?'เข้าสู่ระบบแอดมิน':'เข้าสู่ระบบด้วยอีเมล'}</a>{area==='account'&&<a className="btn soft" href="/signup">สมัครสมาชิกใหม่</a>}<a href="/">กลับหน้าร้าน</a></div>}</main>:
  <Dashboard area={area} me={me} onChange={MeState} request={request} active={list} revision={revision} live={isLive&&salesOpen} connected={provider.configured} openShop={manage} openRelay={()=>openLink()} select={pick}
  showOrder={o=>{D(o);Tx('');Staff(area==='admin');go('receipt')}}/>):
  <main className="wrap">
@@ -224,4 +224,3 @@ function SlipReceipt({id,staff}:{id:string,staff:boolean}){
  catch{setText("กรุณาติดต่อร้าน ห้ามโอนซ้ำ")}finally{setBusy(false)}
  }}/></>}</section>
 }
-

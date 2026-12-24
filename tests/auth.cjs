@@ -17,12 +17,22 @@ new Function('exports','require','fetch','console',source)(worker,
   return respond(url,opts);
  },{warn(){},error(){}});
 const request=(path,options={},env=config)=>worker.default.fetch(new Request(origin+path,options),env,{});
-const signup='/signin-with-chatgpt?mode=signup',login='/signin-with-chatgpt';
+const signup='/signup',login='/login';
 const send=(mode,confirm=password,from=origin)=>request(mode==='signup'?signup:login,{
  method:'POST',headers:{origin:from},body:new URLSearchParams({mode,email,password,confirm})
 });
 (async()=>{
- assert.equal((await request(signup,{},{})).status,503);
+ for (const [oldPath,target] of [['?mode=signup','/signup'],['?return_to=/admin','/login?return_to=/admin'],['?return_to=https://example.invalid','/login']]){
+  const response=await request('/signin-with-chatgpt'+oldPath);
+  assert.equal(response.status,302);
+  assert.equal(response.headers.get('location'),target);
+  assert.equal(response.headers.get('set-cookie'),null);
+ }
+ for(const key of ['SUPABASE_URL','SUPABASE_PUBLISHABLE_KEY']){
+  assert.equal((await request(signup,{},{...config,[key]:''})).status,503);
+ }
+ assert.match(await (await request(signup)).text(),/action="\/signup"/);
+ assert.doesNotMatch(await (await request(login)).text(),/chatgpt/);
  assert.match(await (await request(signup)).text(),/name="confirm"/);
  assert.equal((await send('signup','different')).status,400);
  assert.equal((await send('signup',password,'https://other.invalid')).status,403);
