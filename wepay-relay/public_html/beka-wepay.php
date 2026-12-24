@@ -5,7 +5,7 @@ ini_set('display_errors','0');
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 const BEKA_PUBLIC = 'XgEn70n9MjAkxvnaKPOUKXe81PoYmeuezoZDoo6fn2A=';
-const BEKA_CALLBACK = 'https://beka-shop.workspace-713231.chatgpt.site/api/wepay/callback';
+const BEKA_CALLBACK = 'https://beka-shop.nakamuralove24.workers.dev/api/wepay/callback';
 function bekaReply(string $nonce, string $error='', string $ip='', ?array $data=null): never {
     echo json_encode(compact('nonce','error','ip','data'), JSON_UNESCAPED_SLASHES);
     exit;
