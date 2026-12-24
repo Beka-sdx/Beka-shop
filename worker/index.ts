@@ -9,7 +9,7 @@ function session(value:string, seconds:number) {
 function redirect(location:string, token="", ttl=0) {
   return new Response(null,{status:303,headers:{...secure,Location:location,"Set-Cookie":session(token,ttl)}});
 }
-function form(next:string, message="",code=200, show=true, register=false) {
+function standaloneForm(next:string, message="",code=200, show=true, register=false) {
   return page(`<h1>${next==='/admin'?'เข้าสู่ระบบหลังร้าน':register?'สมัครสมาชิกใหม่':'เข้าสู่ระบบสมาชิก'}</h1><p role="status">${message}</p>
 ${show?`<form method="post" action="${register?"/signup":"/login?return_to="+next}">
 <label>อีเมล<input name="email" type="email" autocomplete="email" maxlength="254" required></label>
@@ -32,7 +32,7 @@ input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1768
 <main><strong>BEKA SHOP</strong>${content}
 <a href="/">กลับหน้าร้าน</a></main></html>`,{status:code,headers:{...secure,"Content-Type":"text/html; charset=utf-8","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"}});
 }
-function verification(email="",message="กรอกรหัส 6 หลักจากอีเมลของ BEKA SHOP",status=200) {
+function standaloneVerification(email="",message="กรอกรหัส 6 หลักจากอีเมลของ BEKA SHOP",status=200) {
   const address=email.replaceAll("&","&amp;").replaceAll('"',"&quot;").replaceAll("<","&lt;").replaceAll(">","&gt;");
   return page(`<h1>ยืนยันอีเมล</h1><p role="status">${message}</p>
 <form method="post" action="/verify-email">
@@ -61,9 +61,19 @@ async function handle(req:Request, config:Config, forward:(request:Request)=>Pro
   }
   if(sign){
     const reg=u.pathname==="/signup"||(legacy&&next!=="/admin"&&u.searchParams.get("mode")==="signup");
-    if(legacy&&req.method==="GET"){
-      const location=reg?"/signup":next==="/admin"?"/login?return_to=/admin":"/login";
+    if(req.method==="GET"){
+      const location=verify?"/?auth=verify":reg?"/?auth=signup":next==="/admin"?"/admin?auth=login":"/?auth=login";
       return new Response(null,{status:302,headers:{...secure,Location:location}});
+    }
+    const modal=req.headers.get('x-beka-modal')==='1';
+    function form(target:string,message='',status=200,show=true,register=false){
+      return modal?Response.json({step:register?'signup':'login',message},{status,headers:secure}):standaloneForm(target,message,status,show,register);
+    }
+    function verification(email='',message='กรอกรหัส 6 หลักจากอีเมลของ BEKA SHOP',status=200){
+      return modal?Response.json({step:'verify',message},{status,headers:secure}):standaloneVerification(email,message,status);
+    }
+    function signedIn(target:string,value:string,ttl:number){
+      return modal?Response.json({signed:true},{headers:{...secure,'Set-Cookie':session(value,ttl)}}):redirect(target,value,ttl);
     }
     if(!ready){
       console.error("auth.config",{
@@ -72,8 +82,6 @@ async function handle(req:Request, config:Config, forward:(request:Request)=>Pro
       });
       return form(next,"ระบบสมาชิกยังไม่พร้อม กรุณาติดต่อร้าน",503,false,reg);
     }
-    if(verify&&req.method==="GET")return verification();
-    if(req.method==="GET")return form(next,"",200,true,reg);
     if(req.method!=="POST"||req.headers.get("origin")!==u.origin||!req.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded"))return form(next,"ตรวจสอบที่มาของแบบฟอร์มไม่ได้ กรุณาเปิดหน้านี้ใหม่จากเว็บไซต์ BEKA SHOP",403,false,reg);
     if(Number(req.headers.get("content-length")||0)>4096)return form(next,"ข้อมูลยาวเกินกำหนด",413,true,reg);
     let stage="form", pendingEmail="";
@@ -108,7 +116,7 @@ async function handle(req:Request, config:Config, forward:(request:Request)=>Pro
         if(!verified.user?.email_confirmed_at||verified.user.email?.toLowerCase()!==email.toLowerCase())
           return verification(email,"ยังยืนยันอีเมลไม่ได้ กรุณาตรวจสอบอีกครั้ง",400);
         if(!verified.access_token)return form("/account","ยืนยันอีเมลสำเร็จ กรุณาเข้าสู่ระบบ");
-        return redirect("/account",verified.access_token,Math.min(verified.expires_in||3600,3600));
+        return signedIn("/account",verified.access_token,Math.min(verified.expires_in||3600,3600));
       }
       if(signup!==reg)return form(next,"กรุณาเลือกวิธีเข้าสู่ระบบอีกครั้ง",400,true,reg);
       if(signup&&password!==fields.get("confirm"))return form(next,"รหัสผ่านทั้งสองช่องไม่ตรงกัน",400,true,true);
@@ -130,7 +138,7 @@ async function handle(req:Request, config:Config, forward:(request:Request)=>Pro
       }
       if(!data.user?.email_confirmed_at||!data.access_token)return form(next,"กรุณายืนยันอีเมลก่อน",401);
       if(next==="/admin"&&(!config.SHOP_OWNER_ID||data.user.id!==config.SHOP_OWNER_ID||!config.SHOP_OWNER||data.user.email?.toLowerCase()!==config.SHOP_OWNER.toLowerCase()))return form(next,"บัญชีนี้ยังไม่มีสิทธิ์เข้าหลังร้าน",403);
-      return redirect(next,data.access_token,Math.min(data.expires_in||3600,3600));
+      return signedIn(next,data.access_token,Math.min(data.expires_in||3600,3600));
     }catch(error){
       const timeout=error instanceof Error && error.name==="TimeoutError";
       console.error("auth.failure",{flow:verify?"verify":reg?"signup":"login",stage,timeout});
