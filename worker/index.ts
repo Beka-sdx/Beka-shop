@@ -1,5 +1,4 @@
 import app from "vinext/server/fetch-handler";
-import { env } from "cloudflare:workers";
 
 type Config = { SUPABASE_URL?: string; SUPABASE_PUBLISHABLE_KEY?: string; SHOP_OWNER?: string; SHOP_OWNER_ID?: string };
 const cookie = "__Host-beka";
@@ -29,11 +28,11 @@ ${register?'<label>ยืนยันรหัสผ่าน<input type="passwo
 async function handle(req:Request, config:Config, forward:(request:Request)=>Promise<Response>) {
   const u=new URL(req.url), sign=u.pathname==="/signin-with-chatgpt";
   const next=u.searchParams.get("return_to")==="/admin"?"/admin":"/account";
-  const host=(config.SUPABASE_URL||"").replace(/\/$/,""), key=config.SUPABASE_PUBLISHABLE_KEY||"";
+  const host=(config.SUPABASE_URL||"").trim().replace(/\/$/,""), key=config.SUPABASE_PUBLISHABLE_KEY?.trim()||"";
   const ready=/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(host)&&key.startsWith("sb_publishable_");
   const token=req.headers.get("cookie")?.split(/;\s*/).find(x=>x.startsWith(cookie+"="))?.slice(cookie.length+1)||"";
   async function auth(path:string, data?:object, jwt?:string){
-    return fetch(host+"/auth/v1/"+path,{method:data?"POST":"GET",headers:{apikey:key,"Content-Type":"application/json",...(jwt?{Authorization:"Bearer "+jwt}:{})},body:data?JSON.stringify(data):undefined,redirect:"error",signal:AbortSignal.timeout(8000)});
+    return fetch(host+"/auth/v1/"+path,{method:data?"POST":"GET",headers:{apikey:key,"Content-Type":"application/json",...(jwt?{Authorization:"Bearer "+jwt}:{})},body:data?JSON.stringify(data):undefined,redirect:"manual",signal:AbortSignal.timeout(15000)});
   }
   if(u.pathname==="/signout-with-chatgpt"){
     if(ready&&token)await auth("logout?scope=local",{},token).catch(()=>null);
@@ -45,6 +44,7 @@ async function handle(req:Request, config:Config, forward:(request:Request)=>Pro
     if(req.method==="GET")return form(next,"",200,true,reg);
     if(req.method!=="POST"||req.headers.get("origin")!==u.origin||!req.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded"))return form(next,"ตรวจสอบที่มาของแบบฟอร์มไม่ได้ กรุณาเปิดหน้านี้ใหม่จากเว็บไซต์ BEKA SHOP",403,false,reg);
     if(Number(req.headers.get("content-length")||0)>4096)return form(next,"ข้อมูลยาวเกินกำหนด",413,true,reg);
+    let stage="form";
     try{
       const body=await req.text();
       if(body.length>4096)return form(next,"ข้อมูลยาวเกินกำหนด",413,true,reg);
@@ -52,7 +52,14 @@ async function handle(req:Request, config:Config, forward:(request:Request)=>Pro
       if(signup!==reg)return form(next,"กรุณาเลือกวิธีเข้าสู่ระบบอีกครั้ง",400,true,reg);
       if(signup&&password!==fields.get("confirm"))return form(next,"รหัสผ่านทั้งสองช่องไม่ตรงกัน",400,true,true);
       if(!email||email.length>254||!password||password.length>128||(signup&&password.length<10))return form(next,"กรุณาตรวจอีเมลและความยาวรหัสผ่าน",400,true,reg);
+      stage="request";
       const res=await auth(signup?"signup?redirect_to="+encodeURIComponent("https://beka-shop.nakamuralove24.workers.dev/account"):"token?grant_type=password",{email,password});
+      stage="response";
+      if(!res.ok){
+        console.warn("auth.rejected",{flow:reg?"signup":"login",status:res.status});
+        if(res.status>=500 || res.status<400 || res.status===401 && signup)
+          return form(next,"ระบบยืนยันตัวตนไม่พร้อม กรุณาติดต่อร้าน",503,true,reg);
+      }
       if(res.status===429)return form(next,"กรุณารอสักครู่แล้วลองอีกครั้ง",429,true,reg);
       if(!res.ok)return form(next,signup?"สมัครไม่ได้ กรุณาตรวจอีเมลและรหัสผ่าน หรือติดต่อร้าน":"เข้าสู่ระบบไม่ได้ กรุณาตรวจข้อมูลและยืนยันอีเมลก่อน",400,true,reg);
       const data=await res.json() as any;
@@ -60,7 +67,12 @@ async function handle(req:Request, config:Config, forward:(request:Request)=>Pro
       if(!data.user?.email_confirmed_at||!data.access_token)return form(next,"กรุณายืนยันอีเมลก่อน",401);
       if(next==="/admin"&&(!config.SHOP_OWNER_ID||data.user.id!==config.SHOP_OWNER_ID||!config.SHOP_OWNER||data.user.email?.toLowerCase()!==config.SHOP_OWNER.toLowerCase()))return form(next,"บัญชีนี้ยังไม่มีสิทธิ์เข้าหลังร้าน",403);
       return redirect(next,data.access_token,Math.min(data.expires_in||3600,3600));
-    }catch{return form(next,"ระบบสมาชิกไม่พร้อม กรุณาลองอีกครั้ง",503)}
+    }catch(error){
+      const timeout=error instanceof Error && error.name==="TimeoutError";
+      console.error("auth.failure",{flow:reg?"signup":"login",stage,timeout});
+      const message=reg?"ยังยืนยันผลการสมัครไม่ได้ กรุณาตรวจอีเมลก่อนลองอีกครั้ง":"เชื่อมต่อระบบสมาชิกไม่ได้ กรุณาลองอีกครั้ง";
+      return form(next,message,timeout?504:503,true,reg);
+    }
   }
   const headers=new Headers(req.headers);
   headers.delete("oai-authenticated-user-id");
@@ -84,7 +96,6 @@ async function handle(req:Request, config:Config, forward:(request:Request)=>Pro
 }
 export default {
   async fetch(request:Request, bindings:unknown, ctx:unknown){
-    return handle(request,env as Config,req=>typeof (app as any)==='function'?(app as any)(req,bindings,ctx):(app as any).fetch(req,bindings,ctx));
+    return handle(request,bindings as Config,req=>typeof (app as any)==='function'?(app as any)(req,bindings,ctx):(app as any).fetch(req,bindings,ctx));
   }
 };
-
