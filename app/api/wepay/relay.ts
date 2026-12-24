@@ -14,6 +14,11 @@ export function publicV4(ip:string) {
  !(a===192&&(b===168||(b===0&&(c===0||c===2))||(b===88&&c===99)))&&
  !(a===198&&(b===18||b===19||(b===51&&c===100)))&&!(a===203&&b===0&&c===113);
 }
+function approvedList(value:string){
+ const ips=value.split(',');
+ return ips.length<=2 && ips.every(publicV4) && new Set(ips).size===ips.length;
+}
+function normalizeIPs(value:string){return value.split(',').map(ip=>ip.trim()).join(',')}
 function domain(value:string){
  if(!value)return '';
  const host=value.toLowerCase().replace(/^https:\/\//,'').replace(/\/(beka-wepay\.php)?$/,'');
@@ -26,8 +31,8 @@ export async function readLink():Promise<Link>{
  return raw?JSON.parse(raw):{...empty}
 }
 export async function saveLink(ip:unknown,host:unknown):Promise<Link>{
- if(typeof ip!=='string'||typeof host!=='string'||!publicV4(ip.trim()))throw new ProviderError('กรุณากรอก IPv4 สาธารณะที่ wePAY อนุมัติให้ครบ 4 ชุด');
- const next={...empty,ip:ip.trim(),host:domain(host.trim())};
+ if(typeof ip!=='string'||typeof host!=='string'||!approvedList(normalizeIPs(ip)))throw new ProviderError('กรอก IPv4 สาธารณะ 1 หรือ 2 หมายเลขที่ไม่ซ้ำกัน คั่นด้วยเครื่องหมายจุลภาค');
+ const next={...empty,ip:normalizeIPs(ip),host:domain(host.trim())};
  const old=await readLink();
  if(old.ip===next.ip&&old.host===next.host)return old;
  const saved=await db.prepare("INSERT INTO beka.shop_settings(id,value) SELECT ?,? WHERE NOT EXISTS (SELECT 1 FROM beka.wepay_jobs WHERE state IN ('pending','sending','review')) ON CONFLICT(id) DO UPDATE SET value=excluded.value").bind(slot,JSON.stringify(next)).run();
@@ -52,7 +57,7 @@ const notices:Record<string,string>={
  UPSTREAM:'ตัวกลางไม่ได้รับคำตอบจาก wePAY'
 };
 export async function relay(link:Link,fields:Record<string,string>){
- if(!link.host||!publicV4(link.ip))throw new ProviderError('บันทึก IP และโดเมนของตัวกลางให้ครบก่อนทดสอบ');
+ if(!link.host||!approvedList(link.ip))throw new ProviderError('บันทึก IP และโดเมนของตัวกลางให้ครบก่อนทดสอบ');
  const url='https://'+domain(link.host)+'/beka-wepay.php';
  const nonce=crypto.randomUUID();
  const body=JSON.stringify({at:Math.floor(Date.now()/1000),nonce,host:link.host,ip:link.ip,fields});
@@ -64,7 +69,7 @@ export async function relay(link:Link,fields:Record<string,string>){
   if(value.nonce!==nonce)throw Error();
   if(value.ip&&!publicV4(value.ip))throw Error();
   if(value.error)return value;
-  if(!value.ip||value.ip!==link.ip||!value.data||!/^\d{5}$/.test(String(value.data.code)))throw Error();
+  if(!value.ip||!link.ip.split(',').includes(value.ip)||!value.data||!/^\d{5}$/.test(String(value.data.code)))throw Error();
   return value
  }catch{throw new ProviderError('ติดต่อเซิร์ฟเวอร์ไม่ได้ ตรวจโดเมน HTTPS ไฟล์ beka-wepay.php และเวลาบนเซิร์ฟเวอร์')}
 }
@@ -82,7 +87,7 @@ export async function probe(){
   if(v.error)notice=relayIssue(v);
   else{
    code=String(v.data?.code||'');
-   next.connected=code==='00000'&&v.ip===saved.ip&&v.data?.available_balance!=null&&Number.isFinite(Number(v.data.available_balance));
+   next.connected=code==='00000'&&!!v.ip&&saved.ip.split(',').includes(v.ip)&&v.data?.available_balance!=null&&Number.isFinite(Number(v.data.available_balance));
    if(!next.connected&&code==='00000')notice='คำตอบยอดเงินไม่สมบูรณ์';
   }
  }catch(e){notice=e instanceof ProviderError?e.message:'ตรวจสอบการเชื่อมต่อไม่ได้'}
