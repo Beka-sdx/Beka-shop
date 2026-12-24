@@ -96,13 +96,13 @@ export default function Shop({area='shop'}:{area?:'shop'|'admin'|'account'}){
  <div className="actions">
  {area==='shop'?histButton:<a className="shoplink" href="/"><Store size={19}/>หน้าร้าน</a>}
  {admin&&area!=='admin'&&<a className="adminlink" href="/admin"><LayoutDashboard size={19}/>หลังบ้าน</a>}
- {area!=='account'&&<a className="accountlink" aria-label={me?'บัญชีของฉัน':'เข้าสู่ระบบ'} href={me||!ready?'/account':signIn} target="_top"><UserRound size={19}/><span>{me?'บัญชีของฉัน':'เข้าสู่ระบบ'}</span></a>}
+ {area!=='account'&&<a className="accountlink" aria-label={me?'บัญชีของฉัน':'เข้าสู่ระบบ'} href={area==='admin'?signIn:'/account'} target="_top"><UserRound size={19}/><span>{me?'บัญชีของฉัน':'เข้าสู่ระบบ / สมัคร'}</span></a>}
  {!admin&&area==='shop'&&contact}<button aria-label="เมนู" className="icon hamburger" onClick={()=>go('menu')}><Menu/></button></div></div></header>
  {area!=='shop'?(!ready?<main className="wrap gate">{error?<><p role="alert">{error}</p><button className="btn soft" onClick={setup}>ลองใหม่</button></>:<p>กำลังโหลดบัญชี…</p>}</main>:!me||area==='admin'&&!admin?
- <main className="wrap gate"><img src="/pup.webp" alt=""/><h1>{me?'เฉพาะเจ้าของร้าน':'เข้าสู่ระบบ BEKA SHOP'}</h1>
- <p>{me?'บัญชีนี้ไม่มีสิทธิ์จัดการร้าน':'ใช้บัญชีอีเมล เพื่อบันทึกไอดีเกมและติดตามออเดอร์ทุกเครื่อง'}</p>
- {me?<a className="btn primary" href="/account">บัญชีของฉัน</a>:<a className="btn primary" href={signIn} target="_top">เข้าสู่ระบบด้วยอีเมล</a>}</main>:
- <Dashboard area={area} me={me} onChange={MeState} request={request} active={list} revision={revision} live={isLive} connected={provider.configured} openShop={manage} openRelay={()=>openLink()} select={pick}
+ <main className="wrap gate"><img src="/pup.webp" alt=""/><h1>{me?'เฉพาะเจ้าของร้าน':area==='admin'?'หลังร้าน BEKA SHOP':'สมาชิก BEKA SHOP'}</h1>
+ <p>{me?'บัญชีนี้ไม่มีสิทธิ์จัดการร้าน':area==='admin'?'เข้าสู่ระบบด้วยบัญชีเจ้าของร้านเพื่อดูยอดขาย จัดการสมาชิก ออเดอร์ และราคาขาย':'บันทึกไอดีเกม ติดตามสถานะการเติม และดูประวัติการซื้อของคุณได้ทุกเครื่อง'}</p>
+ {me?<a className="btn primary" href="/account">บัญชีของฉัน</a>:<div style={{display:'grid',gap:12,width:'min(100%,340px)',margin:'20px auto'}}><a className="btn primary" href={signIn} target="_top">{area==='admin'?'เข้าสู่ระบบแอดมิน':'เข้าสู่ระบบด้วยอีเมล'}</a>{area==='account'&&<a className="btn soft" href="/signin-with-chatgpt?mode=signup">สมัครสมาชิกใหม่</a>}<a href="/">กลับหน้าร้าน</a></div>}</main>:
+ <Dashboard area={area} me={me} onChange={MeState} request={request} active={list} revision={revision} live={isLive&&salesOpen} connected={provider.configured} openShop={manage} openRelay={()=>openLink()} select={pick}
  showOrder={o=>{D(o);Tx('');Staff(area==='admin');go('receipt')}}/>):
  <main className="wrap">
  {!salesOpen&&<p className="note" role="status">ร้านยังไม่เปิดรับออเดอร์ กรุณาอย่าโอนเงิน · ดูเกมและราคาอ้างอิงได้ก่อน</p>}
@@ -127,7 +127,7 @@ export default function Shop({area='shop'}:{area?:'shop'|'admin'|'account'}){
  </main>}
  <footer><div className="wrap bottom"><b>© BEKA SHOP</b><a href="/account">บัญชีของฉัน</a>{admin&&<a href="/admin">หลังบ้าน</a>}<button onClick={()=>go('guide')}>วิธีเติมเกม</button><button onClick={()=>go('help')}>คำถามที่พบบ่อย</button>{admin&&<><button onClick={()=>openLink()}>ตั้งค่า IP wePAY</button><button onClick={manage}><Store size={18}/>จัดการร้าน</button><button onClick={()=>orders(true)}>จัดการออเดอร์</button></>}</div></footer>
  {view&&<Dialog key={view} title={titles[view]} close={()=>!busy&&go(null)}>
- {view==='menu'&&<div className="menu"><a className="menuitem" href={me?'/account':signIn} target="_top"><UserRound/>{me?'บัญชีของฉัน':'เข้าสู่ระบบ'}</a>{admin&&<a className="menuitem" href="/admin"><LayoutDashboard/>หลังบ้าน</a>}{histButton}<button onClick={()=>go('guide')}><BookOpen/>วิธีเติมเกม</button><button onClick={()=>go('help')}><HelpCircle/>คำถามที่พบบ่อย</button>{admin&&<><button onClick={()=>openLink()}><SlidersHorizontal/>ตั้งค่า IP wePAY</button><button onClick={manage}><Store/>จัดการร้าน</button></>}{contact}</div>}
+ {view==='menu'&&<div className="menu"><a className="menuitem" href="/account" target="_top"><UserRound/>{me?'บัญชีของฉัน':'เข้าสู่ระบบ'}</a>{admin&&<a className="menuitem" href="/admin"><LayoutDashboard/>หลังบ้าน</a>}{histButton}<button onClick={()=>go('guide')}><BookOpen/>วิธีเติมเกม</button><button onClick={()=>go('help')}><HelpCircle/>คำถามที่พบบ่อย</button>{admin&&<><button onClick={()=>openLink()}><SlidersHorizontal/>ตั้งค่า IP wePAY</button><button onClick={manage}><Store/>จัดการร้าน</button></>}{contact}</div>}
  {view==='guide'&&<><ol>{['เลือกเกมที่ต้องการเติม','กรอกไอดีผู้เล่นและเลือกเซิร์ฟเวอร์ให้ถูกต้อง','เลือกแพ็กเกจ ตรวจสอบข้อมูล แล้วบันทึกรายการ','เปิด LINE กดส่งข้อความให้ร้าน และรอยืนยันราคาก่อนชำระเงิน','แนบสลิปในรายการเดิมภายใน 30 นาที เมื่อตรวจผ่าน ระบบจะส่งเติมอัตโนมัติ','เช็กสถานะได้ที่ “รายการของฉัน”'].map(x=><li key={x}>{x}</li>)}</ol><button className="btn primary wide" onClick={browse}>เลือกเกมเลย</button></>}
  {view==='help'&&<>{questions.map(([a,b])=><details key={a}><summary>{a}</summary><p>{b}</p></details>)}<div className="row"><Headphones/>คุยกับร้าน{contact}</div></>}
  {view==='select'&&<form onSubmit={e=>{e.preventDefault();if(!validReference(game,uid,region))return E('ตรวจสอบ '+game.label+(region?' และ'+extra(game.id):'')+' ให้ตรงกับข้อมูลในเกม');if(!selected)return E('กรุณาเลือกแพ็กเกจ');go('review')}}>
