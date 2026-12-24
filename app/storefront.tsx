@@ -201,13 +201,14 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  <button className="btn primary wide" disabled={!paid||busy} onClick={()=>processJob(current,'submit')}>{busy?'กำลังตรวจสอบ…':'ยืนยันใช้เครดิตและเติมเกม'}</button>
  <button disabled={busy} className="btn soft wide" onClick={()=>go('receipt')}>กลับ</button></>}
  {view==='relay'&&admin&&<div className="relay">
- <div className="linkhead"><img src="/pup.webp" alt=""/><div><b>IP ขาออกของร้าน</b><p>{route.connected?'ทดสอบผ่านแล้ว':route.ip?'บันทึก IP แล้ว · ยังไม่เชื่อมต่อ':'ยังไม่ได้ระบุ IP'}</p></div></div>
+ <div className="linkhead"><img src="/pup.webp" alt=""/><div><b>การเชื่อมต่อ wePAY</b><p>{route.connected&&provider.configured?'ตรวจ IP และยอดผ่านแล้ว':route.ip?(!route.host?'บันทึก IP แล้ว · รอโดเมนตัวกลาง':'ยังไม่พร้อม · ตรวจการเชื่อมต่อ'):provider.configured?'ตั้งค่าบัญชีเชื่อมตรงแล้ว':'ยังไม่ได้ตั้งค่า'}</p></div></div>
  <form onSubmit={e=>{e.preventDefault();routeAction(false)}}>
- <label>IPv4 ที่ wePAY อนุมัติ<input dir="ltr" name="ip" value={ip} placeholder="เช่น 203.0.113.25" autoComplete="off" spellCheck={false} maxLength={15} required disabled={busy} onChange={e=>{IP(e.target.value);Notice('');E('')}}/></label>
+ <label>IPv4 ที่ wePAY อนุมัติ (สูงสุด 2 หมายเลข คั่นด้วย ,)<input dir="ltr" name="ip" value={ip} placeholder="IPv4, IPv4" autoComplete="off" spellCheck={false} maxLength={40} required disabled={busy} onChange={e=>{IP(e.target.value);Notice('');E('')}}/></label>
  <label>โดเมน HTTPS ของเซิร์ฟเวอร์ตัวกลาง<input value={host} dir="ltr" placeholder="pay.yourshop.com" autoCapitalize="none" spellCheck={false} maxLength={280} autoComplete="off" disabled={busy} onChange={e=>{Host(e.target.value);Notice('');E('')}}/></label>
- <p>บันทึก IP ไว้ก่อนได้ เมื่อพร้อมให้ติดตั้งไฟล์ <b>beka-wepay.php</b> ที่หน้าแรกของโดเมนบนเซิร์ฟเวอร์ที่ใช้ IP นี้</p>
+ <p>การบันทึก IP ไม่เปลี่ยน IP ขาออกของเว็บ ต้องใช้โฮสต์ HTTPS ที่ออกผ่าน IP ที่อนุมัติ ติดตั้ง <b>beka-wepay.php</b> ที่รากโดเมน และตั้งค่ากุญแจลงนามกับบัญชี wePAY บนเซิร์ฟเวอร์</p>
  <div className="routebuttons"><button className="btn primary" disabled={busy||!dirty||!ip.trim()} type="submit">บันทึก IP</button><button type="button" className="btn soft" disabled={busy||dirty||!route.host||!route.ip} onClick={()=>routeAction(true)}><RefreshCw size={17}/>ทดสอบการเชื่อมต่อ</button></div>
  </form>
+ {!route.ip&&!dirty&&provider.configured&&<button type="button" className="btn soft wide" disabled={busy} onClick={()=>{Notice('');run(async()=>{const v=await request('',{action:'balance'});Notice('เชื่อมตรงสำเร็จ · เครดิต '+money(v.balance))})}}>เช็กเครดิตแบบเชื่อมตรง</button>}
  {busy&&<p role="status">กำลังตรวจสอบ…</p>}
  {notice&&<p className="note" role="status">{notice}</p>}
  {route.tested>0&&!dirty&&<div className="linkcheck"><div>IP ที่ตรวจพบ <b>{route.observed||'ตรวจไม่พบ'}</b></div><div>การเช็กยอด wePAY <b>{route.connected?'ผ่าน':'ยังไม่ผ่าน'}</b></div><p>ทดสอบเมื่อ {new Date(route.tested).toLocaleString('th-TH')}</p></div>}
