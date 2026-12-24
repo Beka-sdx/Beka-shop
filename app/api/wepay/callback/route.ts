@@ -1,6 +1,8 @@
+import {database} from '../../database';
 import {callbackNotice} from '../provider';
 export const dynamic='force-dynamic';
-export async function POST(req:Request){
+export const POST = database(handlePOST);
+async function handlePOST(req:Request){
  const bad=()=>new Response('ERROR|UNVERIFIED',{status:400});
  if(!/^(application\/)?x-www-form-urlencoded(?:;|$)/i.test(req.headers.get('content-type')||''))return bad();
  try{

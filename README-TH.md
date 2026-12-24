@@ -1,7 +1,6 @@
-# BEKA SHOP · เก็บซอร์สโค้ดไว้ใน GitHub
+# BEKA SHOP · Supabase และ Cloudflare
 
-สำเนาเว็บไซต์เวอร์ชัน 4 จาก commit `bb604798954f2759b8972b5074c175ba6dc8682b` พร้อมตัวกลาง PHP สำหรับ wePAY แยกใน `wepay-relay/`
-ไฟล์นี้ไม่มีประวัติ Git, ข้อมูลลูกค้า, ออเดอร์จริง, ค่าในฐานข้อมูล, รหัสบัญชี หรือกุญแจส่วนตัว
+ดู [คู่มือการติดตั้ง ย้ายข้อมูล และทดสอบ](supabase/README-TH.md) ก่อน Deploy
 
 ## เก็บไว้ก่อน
 
@@ -26,7 +25,7 @@ git push -u origin main
 - `app/` รวมหน้าร้าน บัญชีสมาชิกที่ /account และหลังบ้านที่ /admin
 - `app/api/` จัดการออเดอร์ สมาชิก และการเชื่อมต่อ wePAY
 - `public/` รวมรูปเกม มาสคอต ฟอนต์ และใบอนุญาตฟอนต์
-- `drizzle/` มี SQL สำหรับสร้างตาราง D1 บนฐานข้อมูลใหม่ เรียงจาก 0000 ถึง 0002
+- `supabase/` มี schema PostgreSQL และคู่มือย้ายข้อมูล ส่วน drizzle เก็บประวัติ D1 เดิม
 - `tests/wepay.cjs` ทดสอบกับบัญชีและคำตอบ API จำลอง
 - `wepay-relay/` ติดตั้งแยกบนเซิร์ฟเวอร์ PHP ที่ใช้ IP ขาออกที่ได้รับอนุมัติ อ่าน README-TH.txt ในโฟลเดอร์ก่อนใช้งาน
 
@@ -36,24 +35,12 @@ git push -u origin main
 
 ```sh
 npm ci
-node tests/wepay.cjs
+node tests/auth.cjs
 npm run build
 ```
 
-หากจะลองเปิดหน้าร้านบนเครื่อง ให้รันคำสั่งนี้กับฐานข้อมูลท้องถิ่นใหม่หลัง build สำเร็จ ใช้แต่ละ migration ครั้งเดียวตามลำดับ
+## ข้อควรทราบ
 
-```sh
-for file in drizzle/*.sql; do
-  node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file "$file" || break
-done
-npm run dev
-```
-
-## ข้อควรทราบก่อนย้ายโฮสต์
-
-- การเก็บโค้ดใน GitHub ไม่ได้ย้ายเว็บหรือเปิดรับรายการใหม่ GitHub Pages อย่างเดียวรัน API ของโปรเจกต์นี้ไม่ได้
-- โปรเจกต์ใช้ Vinext, Cloudflare Worker, ฐานข้อมูล D1 ชื่อ binding DB และระบบเข้าใช้งานของ ChatGPT Sites
-- การเข้าใช้งานจริงอาศัยข้อมูลยืนยันตัวตนจากโฮสต์เดิม หากย้ายโฮสต์ต้องจัดระบบยืนยันตัวตนฝั่งเซิร์ฟเวอร์ก่อนเปิดใช้ ห้ามเชื่อถือ header ระบุตัวตนจากผู้เข้าชมโดยตรง
 - โฮสต์เดิมเก็บ SHOP_OWNER และ BEKA_RELAY_SIGNING_KEY แยกจากโค้ด ตัวกลาง PHP มีเฉพาะกุญแจสาธารณะสำหรับตรวจสอบคำขอ หากย้ายระบบให้ตั้งกุญแจคู่ใหม่และเปลี่ยนกุญแจสาธารณะที่ตัวกลางให้ตรงกัน
 - เก็บบัญชี wePAY และค่าแฮชไว้บนเครื่อง PHP เท่านั้น ใช้ไฟล์ config.example.php เป็นต้นแบบ ห้ามนำ config.php ที่กรอกค่าจริงขึ้น Git
 - คงการใช้เครดิตจริงไว้ในสถานะปิด ตรวจค่า callback ใน app/api/wepay/provider.ts และ wepay-relay/public_html/beka-wepay.php รวมถึงสิทธิ์เข้าถึงก่อนเปิดใช้งานจริง
