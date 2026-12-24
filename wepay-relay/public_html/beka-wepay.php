@@ -75,7 +75,8 @@ $bytes=json_encode($recent);
 if(!rewind($lock)||!ftruncate($lock,0)||fwrite($lock,$bytes)!==strlen($bytes)||!fflush($lock))bekaReply($nonce,'STORAGE');
 try{$ip=trim(bekaRead('https://api.ipify.org'));}catch(Throwable){bekaReply($nonce,'IP_CHECK');}
 if(!filter_var($ip,FILTER_VALIDATE_IP,FILTER_FLAG_IPV4|FILTER_FLAG_NO_PRIV_RANGE|FILTER_FLAG_NO_RES_RANGE))bekaReply($nonce,'IP_CHECK');
-if($ip!==$req['ip'])bekaReply($nonce,'IP_MISMATCH',$ip);
+$allowed = explode(',', (string)($req['ip'] ?? ''));
+if(count($allowed)>2 || !in_array($ip,$allowed,true))bekaReply($nonce,'IP_MISMATCH',$ip);
 $user=trim($config['username']??'');
 $hash=strtolower(trim($config['password_hash']??''));
 if(!$user||!preg_match('/^[a-f0-9]{32}$/D',$hash))bekaReply($nonce,'NO_ACCOUNT',$ip);
