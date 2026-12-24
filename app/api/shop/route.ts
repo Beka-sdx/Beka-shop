@@ -14,7 +14,14 @@ function ident(req:Request){
 }
 async function settings():Promise<Options>{
  const value=await env.DB.prepare("SELECT value FROM shop_settings WHERE id='config'").first<string>("value");
- return value?JSON.parse(value):initial;
+ if(value)return JSON.parse(value);
+ const offers:Options['offers']={};
+ for(const game of games){
+  if(game.id===15)continue; // Secondary reference still needs partner confirmation.
+  const rows=available(game.id).filter(a=>a.amount&&Number.isSafeInteger(a.amount)&&a.amount>0&&a.title.length<=64).map(a=>({...a,price:a.amount!}));
+  if(rows.length)offers[game.id]=rows;
+ }
+ return {...initial,offers};
 }
 export async function GET(req:Request){
  const identity=ident(req),{owner,admin}=identity;const query=new URL(req.url).searchParams;
@@ -27,14 +34,14 @@ export async function GET(req:Request){
   const q=env.DB.prepare(sql);
   return json({orders:(await (staff?q:q.bind(owner)).all()).results})
  }
- return json({options:await settings(),admin,signed:identity.signed,me:await personal(identity),...(admin?{provider:await status()}:{})})
+ return json({options:await settings(),salesOpen:!!slipConfig().ready&&(await status()).enabled,admin,signed:identity.signed,me:await personal(identity),...(admin?{provider:await status()}:{})})
 }
 export async function POST(req:Request){
  const identity=ident(req),{admin,owner,signed}=identity;
  const slipId=new URL(req.url).searchParams.get('slip');
  if(slipId!==null)return slipHandler(req,slipId,identity);
  if(!owner||!req.headers.get('content-type')?.startsWith('application/json')||!req.headers.has('x-beka-client')||req.headers.get('sec-fetch-site')==='cross-site')return fail('ไม่สามารถส่งคำขอได้',403);
- const raw=await req.text();if(raw.length>40000)return fail();
+ const raw=await req.text();if(raw.length>180000)return fail();
  let p;try{p=JSON.parse(raw)}catch{return fail()}
  if(!p||typeof p!=='object')return fail();
  if((p.action==='submit'||p.action==='update')&&admin||p.action==='cancel'){
@@ -68,10 +75,10 @@ export async function POST(req:Request){
   if(typeof line!=='string'||(line&&!/^@[a-zA-Z0-9._-]{2,32}$/.test(line))||!offers||typeof offers!=='object'||Array.isArray(offers))return fail("ตรวจสอบ LINE ID และแพ็กเกจ");
   const safe:Options={line,offers:{}};
   for(const k of Object.keys(offers)){
-   const list=offers[k];if(!games.some(g=>String(g.id)===k)||!Array.isArray(list)||list.length<1||list.length>30)return fail();
+   const list=offers[k];if(!games.some(g=>String(g.id)===k)||!Array.isArray(list)||list.length<1||list.length>250)return fail();
    if(!list.every(i=>i&&typeof i.title==='string'&&i.title.trim()&&i.title.length<=64&&Number.isInteger(i.price)&&i.price>0&&i.price<=999999))return fail('ระบุชื่อและราคาบาทเต็มให้ครบทุกแพ็กเกจ');
    const verified=available(Number(k));
-   if(list.some(i=>i.amount!==undefined&&!verified.some(a=>a.amount===i.amount&&a.title===i.title)))return fail('รายการไม่ตรงกับรหัสบริการ');
+   if(list.some(i=>(!i.amount||Number(k)===15)||!verified.some(a=>a.amount===i.amount&&a.title===i.title)))return fail('รายการไม่ตรงกับรหัสบริการ');
    safe.offers[k]=list.map(i=>({title:i.title.trim(),price:i.price,...(i.amount?{amount:i.amount}:{})}));
   }
   await env.DB.prepare("INSERT OR REPLACE INTO shop_settings(id,value) VALUES ('config',?)").bind(JSON.stringify(safe)).run();
@@ -93,6 +100,8 @@ export async function POST(req:Request){
  const pack=packs(g,c)[p.index];
  if((live(c)&&!c.offers[g.id])||p.demo!==!live(c)||!pack||pack.price!==p.price||pack.title!==p.item)return fail("แพ็กเกจมีการเปลี่ยนแปลง กรุณาโหลดหน้าเว็บใหม่");
  if(!live(c)||!slipConfig().ready||!pack.amount||!service(g.id)?.code||pack.price<=0)return fail('ร้านยังไม่เปิดรับรายการนี้',409);
+ if(!(await status()).enabled)return fail('ระบบเติมเกมยังไม่เปิดใช้งาน',503);
+ try{if(!(await checkSource(g.id)).amounts.includes(pack.amount))return fail('แพ็กเกจนี้ยังไม่พร้อมจำหน่าย',409)}catch{return fail('ตรวจสอบแพ็กเกจไม่ได้ กรุณาลองใหม่ภายหลัง',503)}
  const member=await env.DB.prepare('SELECT paused FROM members WHERE owner=?').bind(owner).first<{paused:number}>();
  if(!member)await ensure(owner);
  if(member?.paused)return fail('บัญชีนี้ถูกพักการสั่งซื้อ กรุณาติดต่อร้านทาง LINE',403);
@@ -108,7 +117,7 @@ function slipConfig(){
  const e=env as any;
  const origin=String(e.SLIP2GO_ORIGIN||"").replace(/\/$/,"");
  const receiver={accountType:String(e.SLIP2GO_ACCOUNT_TYPE||""),accountNumber:String(e.SLIP2GO_ACCOUNT_NUMBER||""),accountNameTH:String(e.SLIP2GO_ACCOUNT_NAME_TH||"").trim()};
- const ready=e.BEKA_SALES==="enabled"&&e.SLIP2GO_SECRET&&/^https:\/\/[a-z0-9-]+\.slip2go\.com$/.test(origin)&&/^\d{5}$/.test(receiver.accountType)&&/^\d{8,18}$/.test(receiver.accountNumber)&&receiver.accountNameTH.length>=3;
+ const ready=e.BEKA_SALES==="enabled"&&e.SHOP_OWNER_ID&&e.SHOP_OWNER&&e.SUPABASE_URL&&e.SUPABASE_PUBLISHABLE_KEY&&e.WEPAY_LIVE==="enabled"&&e.SLIP2GO_SECRET&&/^https:\/\/[a-z0-9-]+\.slip2go\.com$/.test(origin)&&/^\d{5}$/.test(receiver.accountType)&&/^\d{8,18}$/.test(receiver.accountNumber)&&receiver.accountNameTH.length>=3;
  return {ready,origin,receiver,secret:e.SLIP2GO_SECRET};
 }
 async function paymentTables(){
@@ -124,7 +133,7 @@ function verifiedSlip(data:any,price:number,created:number,now:number){
 async function slipHandler(req:Request,id:string,identity:ReturnType<typeof ident>){
  const config=slipConfig();
  if(!identity.signed||!/^BK-[A-F0-9]{12}$/.test(id))return fail("กรุณาเข้าสู่ระบบ",401);
- if(!config.ready)return fail("ยังไม่เปิดรับชำระเงิน",503);
+ if(!config.ready||!(await status()).enabled)return fail("ยังไม่เปิดรับชำระเงิน",503);
  const order=await env.DB.prepare("SELECT owner,created,price,status FROM orders WHERE id=? AND demo=0 AND provider_company IS NOT NULL AND provider_amount IS NOT NULL").bind(id).first<any>();
  if(!order||(!identity.admin&&order.owner!==identity.owner))return fail("ไม่พบรายการ",404);
  await paymentTables();
@@ -148,7 +157,10 @@ async function slipHandler(req:Request,id:string,identity:ReturnType<typeof iden
   const result=await response.json() as any;
   if(!response.ok||String(result.code)!=="200200"||!verifiedSlip(result.data,order.price,order.created,Date.now()))return fail("ยังยืนยันสลิปไม่ได้ กรุณาติดต่อร้านพร้อมเลขออเดอร์ ห้ามโอนซ้ำ",422);
   const r=await env.DB.prepare("INSERT OR IGNORE INTO beka_receipts(order_id,trans_ref,price,transferred,verified) SELECT id,?,price,?,? FROM orders WHERE id=? AND owner=? AND price=? AND status=0 AND demo=0").bind(result.data.transRef,Date.parse(result.data.dateTime),Date.now(),id,identity.owner,order.price).run();
-  return r.meta.changes?json({verified:true}):fail("สลิปซ้ำหรือสถานะเปลี่ยน กรุณาติดต่อร้าน ห้ามโอนซ้ำ",409);
+  if(!r.meta.changes)return fail("สลิปซ้ำหรือสถานะเปลี่ยน กรุณาติดต่อร้าน ห้ามโอนซ้ำ",409);
+  try{await submit(id,'auto-slip2go')}catch{return json({verified:true,review:true})}
+  const job=await env.DB.prepare("SELECT state FROM wepay_jobs WHERE order_id=?").bind(id).first<{state:string}>();
+  return json({verified:true,review:!job||job.state==='review'});
  }catch{return fail("ตรวจสอบไม่สำเร็จ กรุณาติดต่อร้าน ห้ามโอนซ้ำ",503)}
 }
 
