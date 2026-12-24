@@ -61,7 +61,7 @@ export default function Shop({area='shop'}:{area?:'shop'|'admin'|'account'}){
  function orders(staffMode=false){Staff(staffMode);H([]);Query('');go(staffMode?'manage':'history');run(async()=>{H((await request(staffMode?'?history&manage':'?history')).orders)})}
  function save(){run(async()=>{const result=await request('',{action:'order',game:game.id,uid,region,index,item:selected.title,price:selected.price,demo:!isLive});refreshHub();D(result.order);Staff(false);go('receipt')})}
  function update(){if(!current)return;run(async()=>{await request('',{action:staff?'update':'cancel',id:current.id,status});refreshHub();D({...current,status});go('receipt')})}
- function editor(g:Game,config=opt){EditGame(g);Checked(null);Rows(packs(g,config).map(p=>({...p})));E('');Saved(false)}
+ function editor(g:Game,config=opt){EditGame(g);Checked(null);Rows((config.offers[g.id]||available(g.id).map(a=>({...a,price:a.amount!}))).map(p=>({...p})));E('');Saved(false)}
  function manage(){editor(list[0]);L(opt.line);go('setup')}
  function saveSettings(remove=false){run(async()=>{const offers={...opt.offers};if(remove)delete offers[editgame.id];else offers[editgame.id]=rows;
   const v=await request('',{action:'settings',options:{line:newLine.trim()||initial.line,offers}});O(v.options);editor(editgame,v.options);Saved(true);T(0);Q('');C('')})}
@@ -192,15 +192,15 @@ export default function Shop({area='shop'}:{area?:'shop'|'admin'|'account'}){
  <div className="row"><b>{isLive?'ตั้งราคาแล้ว '+list.length+' เกม':'โหมดตัวอย่าง'}</b><button className="btn soft" onClick={()=>orders(true)}>จัดการออเดอร์</button></div>
  <p className="note">เมื่อบันทึกราคาจริง เว็บจะแสดงเฉพาะเกมที่เปิดขาย หากปิดทุกเกมเว็บจะกลับไปแสดงราคาตัวอย่าง</p>
  <label>LINE OA ID<input value={newLine} onChange={e=>L(e.target.value)} placeholder="@999zgyar"/></label>
- <label>เกมที่ต้องการแก้ไข<select value={editgame.id} onChange={e=>editor(byId(+e.target.value))}>{games.map(g=><option key={g.id} value={g.id}>{g.name}{opt.offers[g.id]?' • เปิดขาย':''}</option>)}</select></label>
+ <label>เกมที่ต้องการแก้ไข<select value={editgame.id} onChange={e=>editor(byId(+e.target.value))}>{games.filter(g=>g.id!==15&&available(g.id).length).map(g=><option key={g.id} value={g.id}>{g.name}{opt.offers[g.id]?' • เปิดขาย':''}</option>)}</select></label>
  {service(editgame.id)?<div className="partner"><b>{service(editgame.id)?.code} · wePAY</b>
  <p>แพ็กเกจที่ตรวจสอบไว้ {available(editgame.id).length} รายการ ราคาเริ่มต้นตามยอด wePAY แก้ราคาขายก่อนบันทึกได้</p>
  <button className="btn soft wide" disabled={busy} onClick={()=>run(async()=>{const res=await request('',{action:'availability',game:editgame.id});Checked(res.amounts)})}><RefreshCw size={17}/>เช็กสถานะบริการล่าสุด</button>
  {checked&&<p>พร้อมใช้ {checked.length} แพ็กเกจ</p>}
- <button className="btn soft wide" disabled={busy||checked?.length===0} onClick={()=>{Rows(available(editgame.id).filter(a=>!checked||checked.includes(a.amount!)).map(a=>({...a,price:rows.find(x=>x.amount===a.amount)?.price??a.price})));Saved(false)}}>โหลดชุดแพ็กเกจ wePAY ลงแบบฟอร์ม</button></div>:<p className="note">เกมนี้รับออเดอร์แบบดำเนินการเอง</p>}
+ <button className="btn soft wide" disabled={busy||checked?.length===0} onClick={()=>{Rows(available(editgame.id).filter(a=>!checked||checked.includes(a.amount!)).map(a=>({...a,price:rows.find(x=>x.amount===a.amount)?.price??a.amount??a.price})));Saved(false)}}>โหลดชุดแพ็กเกจ wePAY ลงแบบฟอร์ม</button></div>:<p className="note">เกมนี้รับออเดอร์แบบดำเนินการเอง</p>}
  <p>ชื่อแพ็กเกจและราคาขาย (บาท)</p>
- {rows.map((p,i)=><div key={i}>{p.amount&&<small>wePAY · {p.amount.toFixed(2)} บาท {checked&&!checked.includes(p.amount)&&" · งดให้บริการ"}</small>}<div className="row edit">{p.amount?<span className="locked">{p.title}</span>:<input aria-label="ชื่อแพ็กเกจ" value={p.title} maxLength={64} onChange={e=>Rows(rows.map((z,k)=>i===k?{...z,title:e.target.value}:z))}/>}<input aria-label="ราคา" type="number" min="1" value={p.price||''} onChange={e=>Rows(rows.map((z,k)=>i===k?{...z,price:Number(e.target.value)}:z))}/><button className="icon" aria-label="ลบ" disabled={rows.length===1} onClick={()=>Rows(rows.filter((_,k)=>k!==i))}><Trash2 size={17}/></button></div></div>)}
- <button className="btn soft" disabled={rows.length>=30} onClick={()=>Rows([...rows,{title:'',price:0}])}><Plus/>เพิ่มแพ็กเกจแบบทำเอง</button>
+ {rows.map((p,i)=><div key={i}>{p.amount&&<small>wePAY · {p.amount.toFixed(2)} บาท {checked&&!checked.includes(p.amount)&&" · งดให้บริการ"}</small>}<div className="row edit">{p.amount?<span className="locked">{p.title}</span>:<input aria-label="ชื่อแพ็กเกจ" value={p.title} maxLength={64} onChange={e=>Rows(rows.map((z,k)=>i===k?{...z,title:e.target.value}:z))}/>}<input aria-label="ราคา" type="number" min="0.01" step="0.01" value={p.price||''} onChange={e=>Rows(rows.map((z,k)=>i===k?{...z,price:Number(e.target.value)}:z))}/><button className="icon" aria-label="ลบ" disabled={rows.length===1} onClick={()=>Rows(rows.filter((_,k)=>k!==i))}><Trash2 size={17}/></button></div></div>)}
+ <p className="note">แก้ราคาขายได้ถึงสตางค์ ยอดที่ส่งเติมจะใช้มูลค่าแพ็กเกจ wePAY เดิม</p>
  <button className="btn primary wide" disabled={busy||rows.some(r=>!!r.amount&&checked!==null&&!checked.includes(r.amount))} onClick={()=>saveSettings()}>บันทึกและเปิดขายเกมนี้</button>
  {opt.offers[editgame.id]&&<button disabled={busy} className="btn soft wide" onClick={()=>saveSettings(true)}>ปิดขายเกมนี้</button>}
  {saved&&<p className="note"><CircleCheck/>บันทึกการตั้งค่าแล้ว</p>}</>}
