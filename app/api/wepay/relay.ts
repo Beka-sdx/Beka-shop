@@ -21,6 +21,7 @@ function approvedList(value:string){
 function normalizeIPs(value:string){return value.split(',').map(ip=>ip.trim()).join(',')}
 function domain(value:string){
  if(!value)return '';
+ if(value==='fixie')return value;
  const host=value.toLowerCase().replace(/^https:\/\//,'').replace(/\/(beka-wepay\.php)?$/,'');
  if(host.length>253||!/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)||/\.(internal|local|localhost|invalid|test|onion|home|arpa|example|localdomain|chatgpt\.site|workers\.dev)$/.test(host))
   throw new ProviderError('กรอกชื่อโดเมน HTTPS ของเซิร์ฟเวอร์ เช่น pay.yourshop.com โดยไม่ใส่พอร์ตหรือพาธอื่น');
@@ -50,7 +51,10 @@ type Reply={nonce:string,ip?:string,error?:string,data?:Record<string,unknown>};
 const notices:Record<string,string>={
  IP_MISMATCH:'IP ขาออกของเซิร์ฟเวอร์ไม่ตรงกับ IP ที่บันทึกไว้',
  IP_CHECK:'ตรวจ IP ขาออกไม่ได้ ลองใหม่ภายหลัง',
- NO_ACCOUNT:'IP ตรงแล้ว กรุณาตั้งค่าบัญชี wePAY ที่เซิร์ฟเวอร์ PHP',
+ NO_ACCOUNT:'IP ตรงแล้ว กรุณาตั้งค่า WEPAY_USERNAME และ WEPAY_PASSWORD_HASH บนตัวกลาง',
+ NO_FIXIE:'กรุณาเพิ่ม FIXIE_URL ใน Supabase Edge Functions → Secrets',
+ BAD_FIXIE:'ตรวจ FIXIE_URL ใน Supabase และการรองรับพร็อกซี',
+ DUPLICATE:'มีการส่งเลขอ้างอิงนี้แล้ว โปรดตรวจสถานะก่อนทำต่อ',
  CONFIG:'ตรวจไฟล์ตั้งค่าและโดเมนของตัวกลาง PHP',
  LIMITED:'กรุณารอสักครู่แล้วลองใหม่',CLOSED:'ตัวกลางปิดการใช้เครดิตจริงอยู่',
  STORAGE:'ตรวจสิทธิ์เขียนในโฟลเดอร์ส่วนตัวของตัวกลาง',
@@ -58,12 +62,19 @@ const notices:Record<string,string>={
 };
 export async function relay(link:Link,fields:Record<string,string>){
  if(!link.host||!approvedList(link.ip))throw new ProviderError('บันทึก IP และโดเมนของตัวกลางให้ครบก่อนทดสอบ');
- const url='https://'+domain(link.host)+'/beka-wepay.php';
+ const fixie=link.host==='fixie';
+ const url=fixie?'https://nubnurdknklcanhuqtqn.supabase.co/functions/v1/beka-fixie':'https://'+domain(link.host)+'/beka-wepay.php';
  const nonce=crypto.randomUUID();
  const body=JSON.stringify({at:Math.floor(Date.now()/1000),nonce,host:link.host,ip:link.ip,fields});
- const signature=await sign(body);
+ const headers:Record<string,string>={'Content-Type':'application/json'};
+ if(fixie){
+  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(body));
+  const ticket='fixie-ticket-'+Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('');
+  await db.prepare("DELETE FROM beka.shop_settings WHERE id LIKE 'fixie-ticket-%' AND value < ?").bind(String(Math.floor(Date.now()/1000)-120)).run();
+  await db.prepare('INSERT INTO beka.shop_settings(id,value) VALUES (?,?)').bind(ticket,String(JSON.parse(body).at)).run();
+ }else headers['X-Beka-Signature']=await sign(body);
  try{
-  const res=await fetch(url,{method:'POST',redirect:'manual',cache:'no-store',headers:{'Content-Type':'application/json','X-Beka-Signature':signature},body,signal:AbortSignal.timeout(16500)});
+  const res=await fetch(url,{method:'POST',redirect:'manual',cache:'no-store',headers,body,signal:AbortSignal.timeout(fixie?23000:16500)});
   if(!res.ok||!res.headers.get('content-type')?.startsWith('application/json'))throw Error();
   const value=await res.json() as Reply;
   if(value.nonce!==nonce)throw Error();
@@ -71,7 +82,7 @@ export async function relay(link:Link,fields:Record<string,string>){
   if(value.error)return value;
   if(!value.ip||!link.ip.split(',').includes(value.ip)||!value.data||!/^\d{5}$/.test(String(value.data.code)))throw Error();
   return value
- }catch{throw new ProviderError('ติดต่อเซิร์ฟเวอร์ไม่ได้ ตรวจโดเมน HTTPS ไฟล์ beka-wepay.php และเวลาบนเซิร์ฟเวอร์')}
+ }catch{if(fixie)throw new ProviderError('ติดต่อ Supabase beka-fixie ไม่สำเร็จ ตรวจสถานะฟังก์ชันและประวัติคำขอ');throw new ProviderError('ติดต่อเซิร์ฟเวอร์ไม่ได้ ตรวจโดเมน HTTPS ไฟล์ beka-wepay.php และเวลาบนเซิร์ฟเวอร์')}
 }
 export function relayIssue(r:Reply){
  return notices[r.error||'']||'ตัวกลางยังไม่พร้อม โปรดตรวจการตั้งค่า'
@@ -87,7 +98,7 @@ export async function probe(){
   if(v.error)notice=relayIssue(v);
   else{
    code=String(v.data?.code||'');
-   next.connected=code==='00000'&&!!v.ip&&saved.ip.split(',').includes(v.ip)&&v.data?.available_balance!=null&&Number.isFinite(Number(v.data.available_balance));
+   next.connected=String(v.data?.available_balance??'').trim()!==''&&code==='00000'&&!!v.ip&&saved.ip.split(',').includes(v.ip)&&v.data?.available_balance!=null&&Number.isFinite(Number(v.data.available_balance));
    if(!next.connected&&code==='00000')notice='คำตอบยอดเงินไม่สมบูรณ์';
   }
  }catch(e){notice=e instanceof ProviderError?e.message:'ตรวจสอบการเชื่อมต่อไม่ได้'}
