@@ -1,0 +1,42 @@
+.accountlink,.adminlink,.shoplink,.menuitem,.sidefoot a,.mobileout a{display:inline-flex;gap:7px;align-items:center;font-weight:500}
+.accountlink,.adminlink{background:#e3f8f1;color:#02664d;border-radius:13px;padding:10px 14px}
+.adminlink{background:#153f42;color:white}.adminlink:hover{background:#02664d;color:white}.menuitem{display:flex;margin:18px 0}
+.savedplayer{margin:0 0 16px;white-space:normal;overflow-wrap:anywhere}.gate,.nocontent{display:flex;align-items:center;flex-direction:column;justify-content:center;gap:12px;text-align:center;color:#516765}
+.gate{min-height:65vh}.gate img{width:115px}.gate h1,.workspace h1{font-size:1.95rem;line-height:1.3;letter-spacing:0}
+.hub{display:grid;grid-template-columns:250px minmax(0,1fr);gap:32px;margin:32px auto 64px;align-items:start;min-height:68vh}
+.hub small,.hub .captionnote,.hub .editprofile p{font-size:.9rem;color:#566e71}
+.sidenav,.box,.metrics>div{background:#fff;border:1px solid #dfebe8;border-radius:20px;box-shadow:0 4px 12px #104b4104}
+.sidenav{padding:12px;position:sticky;top:16px}.identity,.sections button,.sidefoot a,.welcome,.shortcuts,.hubheading,.boxhead,.playerline,.okline,.pager,.tools,.profilelines p{display:flex;align-items:center}
+.identity{padding:9px 2px 18px;gap:9px;margin-bottom:12px;border-bottom:1px solid var(--line)}.identity img{width:46px}
+.identity div,.person div,.record div,.playerline div,.welcome div,.workspace{min-width:0;overflow-wrap:anywhere}.hub small{display:block}
+.identity small{font-size:.81rem}.sections svg,.sidefoot svg,.shortcuts svg,.metrics svg{width:20px;height:20px}
+.sections button,.sidefoot a{width:100%;justify-content:start;text-align:left;gap:12px;border-radius:12px;padding:12px;color:#455b60}
+.sections button:hover,.sidefoot a:hover,.record:hover{background:#f3faf7}.sections button[aria-current]{background:#daf6eb;color:#00684d;font-weight:600}
+.sidefoot{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}
+.hubheading,.boxhead,.welcome,.pager{justify-content:space-between;gap:10px}.hubheading{margin-bottom:22px}.hubheading p,.boxhead button,.person button,.playerline button{color:#006c55;font-weight:500}
+.hubheading .icon{background:#fff;border:1px solid var(--line)}
+.welcome{background:linear-gradient(108deg,#c5f6e5,#e3f9f5 70%,#d4f2ff);padding:23px 30px;border-radius:21px;position:relative;overflow:hidden;isolation:isolate;min-height:160px}
+.welcome>div{width:75%}.welcome>img{position:absolute;right:4%;height:98%;max-width:28%;object-fit:contain;bottom:0;z-index:-1}
+.welcome b{font-size:1.35rem;color:#10443e}.welcome p{color:#365f5a}
+.shortcuts{gap:9px;flex-wrap:wrap;margin-top:16px}.shortcuts button{border-radius:12px;background:white;color:#0b6052;font-weight:500;min-height:42px;padding:0 15px}.shortcuts button:first-child,.pausing .shortcuts .primary{background:#007659;color:white}.shortcuts button:hover{box-shadow:0 2px 6px #0b60522b}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:18px 0 8px}
+.metrics>div{padding:17px 18px}.metrics span{display:flex;align-items:center;gap:8px;color:#43595e;font-size:.95rem}.metrics b{font-size:1.62rem;display:block;margin-top:8px;line-height:1.2;overflow-wrap:anywhere}
+.metrics svg{color:#00785a}.metrics>div:nth-child(2) svg{color:#4779bf}.metrics>div:nth-child(3) svg{color:#b66e03}.metrics>div:nth-child(4) svg{color:#8c60be}
+.box{padding:22px;margin-top:20px}.box h2{font-size:1.2rem}.boxhead{margin-bottom:8px}.nocontent{padding:36px 0}.nocontent svg{color:#579481}
+.tools{gap:12px}.tools .search{flex:1;min-width:0}.tools select{width:210px;padding-right:36px}
+.record,.person{display:grid;align-items:center;gap:13px;text-align:left;width:100%;border-top:1px solid var(--line);padding:15px 2px}
+.record{grid-template-columns:46px minmax(150px,1fr) minmax(115px,1.15fr) minmax(74px,auto) 132px}
+.record img,.playerline img{border-radius:12px;width:46px;aspect-ratio:1}.record .sum{text-align:right}.record .packinfo{font-size:.95rem}
+.pill{display:inline-block;text-align:center;padding:6px 9px;border-radius:12px;justify-self:end;font-size:.9rem;font-weight:500;background:#fff3d1;color:#875418}
+.s1{color:#215f9e;background:#e8f4ff}.s2{color:#006843;background:#dcf9ed}.s3{background:#edf1f1;color:#516364}.s4,.s5,.person .stop{color:#a03639;background:#ffedee}
+.person{grid-template-columns:minmax(140px,1fr) minmax(80px,auto) auto 135px}.person .stop,.person .resume{padding:9px;border-radius:12px;font-size:.9rem}.person .resume{background:#e0f8ec}.person>.s3{grid-column:1/-1;justify-self:start}
+.pausing .shortcuts button:first-child{background:#eff4f3;color:inherit}.okline,.profilelines{background:#e1f8ee;color:#00624b;border-radius:13px;padding:13px 16px;gap:9px;margin:16px 0}
+.editprofile label{display:block;font-weight:500;margin-top:16px}.editprofile input,.editprofile select{margin-top:5px}.editprofile button{margin-top:18px}.profilelines p{gap:8px}.profilelines b{display:block;overflow-wrap:anywhere;font-weight:500;margin:5px 0}
+.playerline{margin-top:15px;padding-top:15px;gap:12px;border-top:1px solid var(--line)}.playerline>div{flex:1}.pager{margin-top:12px}.pager button{min-height:42px;color:#006551}.pager button:disabled,.editprofile button:disabled{cursor:not-allowed}
+.mobileout{display:none}.hub .error{margin:14px 0}
+@media(max-width:1200px){.top{gap:20px}.actions{gap:12px}.top nav{gap:15px}.hub{gap:20px;grid-template-columns:225px minmax(0,1fr)}.metrics{gap:9px}.metrics>div{padding:15px 10px}.box{padding:17px}.record{gap:9px;grid-template-columns:42px minmax(145px,1fr) 1fr 76px 115px}}
+@media(max-width:1100px){.top nav{display:none}.top .hamburger{display:flex}.hub{display:block;margin-top:18px}.sidenav{position:static;margin-bottom:20px;padding:6px;border-radius:16px}.sections{display:flex;overflow:auto;gap:5px}.sections button{width:auto;flex:auto;justify-content:center;white-space:nowrap;gap:6px;padding:10px}.identity,.sidefoot{display:none}.mobileout{display:flex;margin-top:26px;justify-content:center;color:#48635e}}
+@media(max-width:750px){.top .actions{gap:8px}.adminlink,.accountlink{padding:9px}.accountlink span,.actions .history,.actions .shoplink{display:none}.hub{margin-top:13px;margin-bottom:32px}.sidenav{margin-bottom:16px}.workspace h1{font-size:1.56rem}.hubheading{margin-bottom:14px}.hubheading p{font-size:.9rem}.hubheading .btn{min-height:40px;padding:0 11px}.welcome{padding:18px;min-height:145px}.welcome>div{width:100%}.welcome img{height:auto;max-height:85px;right:6px;bottom:auto;top:8px;max-width:23%}.welcome b,.welcome p{max-width:76%;display:block}.welcome b{font-size:1.15rem}.welcome p{font-size:.9rem}.shortcuts button{font-size:.95rem;padding:0 11px;min-height:40px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px}.metrics>div{border-radius:15px;padding:12px 14px}.metrics b{font-size:1.38rem}.metrics span{font-size:.9rem}.box{border-radius:17px;padding:15px;margin-top:14px}.tools{flex-direction:column;align-items:stretch;gap:8px}.tools .search,.tools select{width:100%}
+.record{grid-template-columns:40px minmax(0,1fr) minmax(70px,auto);gap:6px 10px;align-items:start}.record .packinfo{grid-column:2/3;font-size:.9rem}.record .sum{grid-area:1/3}.record .pill{grid-column:3;max-width:100px;align-self:center;font-size:.83rem;padding:5px 7px}.record small,.person small{font-size:.82rem}.record img{margin-top:3px}.person{grid-template-columns:1fr auto;gap:10px}.person button{justify-self:start}.person .stop,.person .resume{justify-self:end}.playerline{flex-wrap:wrap;gap:9px}.playerline>div{flex-basis:calc(100% - 66px)}.playerline .btn{padding:0 12px;min-height:39px}.playerline .icon{margin-left:auto}.sections button{font-size:.93rem}.hub .captionnote{font-size:.86rem}}
+@media(max-width:420px){.top .actions{gap:5px}.top .adminlink{font-size:.9rem;gap:4px}.top .adminlink svg{display:none}.top .brand img{width:33px}.record{grid-template-columns:32px minmax(0,1fr) minmax(57px,auto);gap:6px}.box{padding:13px}.metrics>div{padding:12px}.hub .fields{flex-wrap:wrap}.hub .fields label{min-width:118px}}
+@media(max-width:355px){.top .brand{font-size:1rem}.top .brand img{display:none}.welcome img{display:none}.welcome b,.welcome p{max-width:100%}}

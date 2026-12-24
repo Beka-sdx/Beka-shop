@@ -1,0 +1,127 @@
+"use client";
+import {useEffect,useState} from 'react';
+import {Users,ReceiptText,LayoutDashboard,Settings2,Server,Gamepad2,UserRound,Search,RefreshCw,LogOut,Wallet,Clock3,CheckCircle2,Store,Trash2,Plus,Save,ShieldCheck,PauseCircle,PlayCircle,ChevronLeft,ChevronRight} from 'lucide-react';
+import {games,steps,extra,idHint,validReference,type Order,type Game} from './catalog';
+export type Player={game:number,uid:string,region:string};
+type Member={code:string,nickname:string,joined:number,paused:number,orders:number,spent:number};
+export type Me=Omit<Member,'orders'|'spent'>&{players:Player[],mail:string,admin:boolean};
+type Summary={total:number,sales:number,users:number,pending:number,done:number};
+export type Result={summary:Summary,orders:(Order&{nickname?:string,member?:string})[],members:Member[],more:boolean,me:Me};
+type Props={
+ me:Me,area:'admin'|'account',request:(path?:string,body?:unknown)=>Promise<Result>,onChange:(me:Me)=>void,
+ showOrder:(o:Order)=>void,openShop:()=>void,openRelay:()=>void,select:(g:Game,p:Player)=>void,
+ active:Game[],revision:number,live:boolean,connected:boolean
+};
+const amount=(n:number)=>'฿'+n.toLocaleString('en-US');
+const date=(t:number,clock=false)=>new Date(t).toLocaleString('th-TH',{dateStyle:'medium',timeStyle:clock?'short':undefined,timeZone:'Asia/Bangkok'});
+const gameById=(id:number)=>games.find(g=>g.id===id)!;
+const signout=<a target="_top" href="/signout-with-chatgpt?return_to=%2F"><LogOut size={19}/>ออกจากระบบ</a>;
+const err=(e:unknown)=>e instanceof Error?e.message:'ลองใหม่อีกครั้ง';
+export function Dashboard(p:Props){
+ const {me,area,request}=p,staff=area==='admin';
+ const [tab,Tab]=useState('home'),[q,Q]=useState(''),[filter,Filter]=useState(''),[page,Page]=useState(0);
+ const [refresh,Refresh]=useState(0),[data,Data]=useState<Result|null>(null),[loading,Loading]=useState(true);
+ const [error,ErrorText]=useState(''),[ok,Ok]=useState(''),[saving,Saving]=useState(false);
+ const [nick,Nick]=useState(me.nickname),[pending,Pending]=useState<Member|null>(null);
+ const [game,GameChoice]=useState(p.active[0]||games[0]),[uid,Uid]=useState(''),[region,Region]=useState('');
+ const people=tab==='members',home=tab==='home',orders=tab==='orders',players=tab==='players';
+ const titles:Record<string,string>={home:staff?'ภาพรวมร้าน':'บัญชีของฉัน',members:'จัดการสมาชิก',players:'ไอดีเกมของฉัน',profile:'แก้ไขโปรไฟล์',orders:staff?'จัดการออเดอร์':'ประวัติการเติมเกม'};
+ const reload=()=>Refresh(v=>v+1);
+ function move(t:string,query=''){
+  if(t!==tab){Data(null);Loading(true)}
+  Tab(t);Q(query);Page(0);Filter('');Pending(null);ErrorText('');Ok('');Nick(me.nickname);
+  window.scrollTo({top:0});
+ }
+ useEffect(()=>{
+  if(!home&&!orders&&!people)return;
+  let active=true;Loading(true);Data(null);ErrorText('');
+  const timer=setTimeout(()=>{
+   request('?'+new URLSearchParams({area,tab,page:String(page),q,status:filter})).then(r=>{if(active)Data(r)})
+    .catch(e=>{if(active)ErrorText(err(e))}).finally(()=>{if(active)Loading(false)})
+  },q?230:0);
+  return ()=>{active=false;clearTimeout(timer)}
+ },[area,tab,page,q,filter,refresh,p.revision]);
+ async function change(body:object,message:string){
+  if(saving)return;
+  Saving(true);ErrorText('');Ok('');
+  try{
+   const r=await request('',body);if(r.me){p.onChange(r.me);Nick(r.me.nickname)}
+   else{Pending(null);reload()}
+   Ok(message);
+  }catch(e){ErrorText(err(e))}finally{Saving(false)}
+ }
+ const stats=data?.summary;
+ const choice=(t:string,icon:React.ReactNode,label:string)=><button aria-current={tab===t?'page':undefined} onClick={()=>move(t)}>{icon}{label}</button>;
+ const card=(label:string,v:string|number,icon:React.ReactNode)=><div><span>{icon}{label}</span><b>{v}</b></div>;
+ const saved=me.players.find(a=>a.game===game.id);
+ function choose(g:Game,player?:Player){GameChoice(g);Uid(player?.uid||'');Region(player?.region||'');Ok('');ErrorText('')}
+ const list=home?data?.orders?.slice(0,5):data?.orders;
+ return <main className="wrap hub">
+ <aside className="sidenav">
+ <div className="identity"><img src="/pup.webp" alt=""/><div><b>{me.nickname}</b><small>{me.admin?'เจ้าของร้าน':'สมาชิก'} · {me.code}</small></div></div>
+ <div className="sections">
+ {choice('home',<LayoutDashboard/>,staff?'ภาพรวม':'บัญชีของฉัน')}
+ {choice('orders',<ReceiptText/>,staff?'ออเดอร์':'ประวัติการเติม')}
+ {staff?choice('members',<Users/>,'สมาชิก'):choice('players',<Gamepad2/>,'ไอดีเกม')}
+ {staff?<><button onClick={p.openShop}><Settings2/>สินค้าและราคา</button><button onClick={p.openRelay}><Server/>ตั้งค่า wePAY</button></>:choice('profile',<UserRound/>,'โปรไฟล์')}
+ </div><div className="sidefoot"><a href="/"><Store/>หน้าร้าน</a>{signout}</div>
+ </aside>
+ <section className="workspace">
+ <div className="hubheading"><div><p>{staff?'หลังบ้าน BEKA SHOP':'สมาชิก BEKA SHOP'}</p><h1>{titles[tab]}</h1></div>
+ {(orders||people||home)?<button className="icon" onClick={reload} disabled={loading} aria-label="รีเฟรชข้อมูล"><RefreshCw size={19}/></button>:<a className="btn soft" href="/">เลือกรายการเติม</a>}</div>
+ {!staff&&!!me.paused&&<p className="error">บัญชีนี้ถูกพักการสั่งซื้อชั่วคราว ติดต่อร้านทาง LINE หากต้องการความช่วยเหลือ</p>}
+ {home&&<><div className="welcome">
+ <div><b>{staff?(p.live?'เปิดขาย '+p.active.length+' เกม':'ร้านอยู่ในโหมดตัวอย่าง'):'สวัสดี '+me.nickname}</b>
+ <p>{staff?(p.connected?'ตรวจสอบบัญชี wePAY ผ่านแล้ว':'ยังไม่ได้เชื่อมบัญชี wePAY'):'รหัสสมาชิก '+me.code}</p>
+ <div className="shortcuts">{staff?<><button onClick={p.openShop}><Settings2/>จัดการราคา</button><button onClick={p.openRelay}><Server/>wePAY</button></>:<><button onClick={()=>move('players')}><Gamepad2/>ไอดีเกม ({me.players.length})</button><button onClick={()=>move('profile')}><UserRound/>โปรไฟล์</button></>}</div></div>
+ <img src={staff?'/slide6.webp':'/slide4.webp'} alt=""/></div>
+ <div className="metrics">
+ {card(staff?'ยอดขายรวม':'ยอดเติมสำเร็จ',stats?amount(stats.sales):'–',<Wallet/>)}
+ {card('รายการทั้งหมด',stats?.total??'–',<ReceiptText/>)}
+ {card('รอดำเนินการ',stats?.pending??'–',<Clock3/>)}
+ {staff?card('สมาชิกทั้งหมด',stats?.users??'–',<Users/>):card('เติมสำเร็จ',stats?.done??'–',<CheckCircle2/>)}
+ </div><p className="captionnote">ยอดเงินรวมเฉพาะรายการจริงที่เติมสำเร็จ</p></>}
+ {(orders||people)&&<div className="tools">
+ <label className="search"><Search/><input type="search" maxLength={80} aria-label="ค้นหา" placeholder={people?'ชื่อหรือรหัสสมาชิก':staff?'เลขรายการ เกม ไอดี หรือสมาชิก':'เลขรายการ เกม หรือไอดี'} value={q} onChange={e=>{Q(e.target.value);Page(0);Pending(null)}}/></label>
+ <select aria-label="กรองสถานะ" value={filter} onChange={e=>{Filter(e.target.value);Page(0);Pending(null)}}><option value="">ทุกสถานะ</option>{(people?['ปกติ','พักการสั่งซื้อ']:steps).map((s,i)=><option key={i} value={i}>{s}</option>)}</select></div>}
+ {pending&&people&&<div className="box pausing"><b>{pending.paused?'เปิดให้สั่งซื้ออีกครั้ง':'พักการสั่งซื้อ'} · {pending.nickname} ({pending.code})</b><p>{pending.paused?'สมาชิกจะสร้างออเดอร์ใหม่ได้อีกครั้ง':'สมาชิกจะยังดูรายการเดิมได้ แต่จะสั่งซื้อเพิ่มไม่ได้'}</p>
+ <div className="shortcuts"><button disabled={saving} onClick={()=>Pending(null)}>ยกเลิก</button><button disabled={saving} className="btn primary" onClick={()=>change({action:'access',code:pending.code,paused:!pending.paused},'อัปเดตสิทธิ์สั่งซื้อแล้ว')}>ยืนยัน</button></div></div>}
+ {error&&<p role="alert" className="error">{error}</p>}
+ {ok&&<p className="okline" role="status"><CheckCircle2 size={19}/>{ok}</p>}
+ {(home||orders||people)&&<div className="box records">
+ <div className="boxhead"><h2>{home?'ออเดอร์ล่าสุด':people?'รายชื่อสมาชิก':'รายการเติมเกม'}</h2>{home?<button onClick={()=>move('orders')}>ดูทั้งหมด</button>:<small>หน้า {page+1}</small>}</div>
+ {loading?<p className="nocontent" role="status">กำลังโหลด…</p>:!data?<button className="btn soft" onClick={reload}>ลองอีกครั้ง</button>:people?<>
+ {!data.members?.length&&<p className="nocontent">ไม่พบสมาชิก</p>}
+ {data.members?.map(m=><div className="person" key={m.code}><div><b>{m.nickname}</b><small>{m.code} · {date(m.joined)}</small></div>
+ <div><b>{amount(m.spent)}</b><small>{m.orders} รายการ</small></div>
+ <button onClick={()=>move('orders',m.code)}>ดูออเดอร์</button>
+ {m.code===me.code?<span className="pill s2">เจ้าของร้าน</span>:<button className={m.paused?'resume':'stop'} disabled={saving} onClick={()=>{Pending(m);Ok('');window.scrollTo({top:0})}}>{m.paused?<PlayCircle size={17}/>:<PauseCircle size={17}/>}{m.paused?'เปิดสั่งซื้อ':'พักการสั่งซื้อ'}</button>}
+ {!!m.paused&&<span className="pill s3">พักการสั่งซื้อ</span>}</div>)}</>:<>
+ {!list?.length&&<div className="nocontent"><ReceiptText size={30}/><b>{q||filter?'ไม่พบรายการที่ค้นหา':'ยังไม่มีออเดอร์'}</b>{!q&&!filter&&<a className="btn soft" href="/">ไปหน้าร้าน</a>}</div>}
+ {list?.map(o=><button className="record" key={o.id} onClick={()=>p.showOrder(o)}>
+ <img src={'/games/'+o.game+'.webp'} alt=""/><div><b>{gameById(o.game).name}</b><small>{o.id}</small>{staff&&o.member&&<small>{o.nickname} · {o.member}</small>}</div>
+ <div className="packinfo"><span>{o.item}</span><small>{date(o.created,true)}</small></div>
+ <div className="sum"><b>{amount(o.price)}</b>{!!o.demo&&<small>ตัวอย่าง</small>}</div>
+ <span className={'pill s'+o.status}>{steps[o.status]}</span></button>)}</>}
+ {!home&&(data?.more||page>0)&&<div className="pager"><button disabled={!page||loading} onClick={()=>{Page(page-1);Pending(null)}}><ChevronLeft/>ก่อนหน้า</button><button disabled={!data?.more||loading} onClick={()=>{Page(page+1);Pending(null)}}>ถัดไป<ChevronRight/></button></div>}
+ </div>}
+ {tab==='profile'&&<form className="box editprofile" onSubmit={e=>{e.preventDefault();change({action:'profile',nickname:nick},'บันทึกโปรไฟล์แล้ว')}}>
+ <h2>ข้อมูลสมาชิก</h2><div className="profilelines"><p><ShieldCheck size={19}/>เข้าสู่ระบบด้วย ChatGPT</p><b>{me.mail}</b><p>{me.code} · สมัครเมื่อ {date(me.joined)}</p></div>
+ <label>ชื่อที่แสดง<input value={nick} maxLength={32} required onChange={e=>{Nick(e.target.value);Ok('')}}/></label>
+ <button className="btn primary" disabled={saving||!nick.trim()||nick.trim()===me.nickname}><Save size={18}/>บันทึกชื่อ</button>
+ </form>}
+ {players&&<><form className="box editprofile" onSubmit={e=>{e.preventDefault();if(!validReference(game,uid,region)){ErrorText('ตรวจสอบไอดีและเซิร์ฟเวอร์ในเกม');return}change({action:'remember',game:game.id,uid,region},'บันทึกไอดี '+game.name+' แล้ว')}}>
+ <h2>บันทึกไอดีสำหรับเติมครั้งถัดไป</h2><label>เกม<select value={game.id} onChange={e=>choose(gameById(+e.target.value),me.players.find(a=>a.game===+e.target.value))}>{games.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
+ <div className="fields"><label>{game.label}<input inputMode={game.label==='Player Tag'?'text':'numeric'} maxLength={25} required value={uid} onChange={e=>{Uid(e.target.value.trim());Ok('')}}/></label>
+ {game.id===4||game.id===15?<label>{extra(game.id)}<input required maxLength={10} value={region} onChange={e=>Region(e.target.value.trim())}/></label>:game.regions.length>0&&<label>เซิร์ฟเวอร์<select required value={region} onChange={e=>Region(e.target.value)}><option value="">เลือกเซิร์ฟเวอร์</option>{game.regions.map(r=><option key={r}>{r}</option>)}</select></label>}</div>
+ <p>{idHint(game.id)}</p>{saved&&<p>บันทึกใหม่จะแทนที่ไอดี {saved.uid} {saved.region}</p>}
+ <button className="btn primary" disabled={saving||!uid||!!(saved&&uid===saved.uid&&region===saved.region)}><Plus size={19}/>บันทึกไอดี</button></form>
+ <div className="box records"><h2>ไอดีที่บันทึก ({me.players.length})</h2>
+ {!me.players.length&&<p className="nocontent">เก็บได้เกมละ 1 ไอดี</p>}
+ {me.players.map(a=>{const g=gameById(a.game);return <div className="playerline" key={a.game}><img src={'/games/'+a.game+'.webp'} alt=""/><div><b>{g.name}</b><small>{a.uid} {a.region}</small></div>
+ <button onClick={()=>{choose(g,a);window.scrollTo({top:0})}}>แก้ไข</button>
+ {p.active.some(x=>x.id===g.id)&&<button className="btn soft" onClick={()=>p.select(g,a)}>เติมเกม</button>}
+ <button className="icon" aria-label={'ลบไอดี '+g.name} disabled={saving} onClick={()=>{if(confirm('ลบไอดี '+a.uid+' ของ '+g.name+' ออกจากบัญชีนี้?')){if(g.id===game.id)choose(g);change({action:'forget',game:g.id},'ลบไอดีแล้ว')}}}><Trash2 size={18}/></button></div>})}</div></>}
+ <div className="mobileout">{signout}</div>
+ </section></main>
+}

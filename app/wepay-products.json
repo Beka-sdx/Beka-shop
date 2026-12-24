@@ -1,0 +1,777 @@
+[
+  {
+    "code": "ROV-M",
+    "format": "/^\\d{5,20}$/",
+    "servers": [],
+    "products": [
+      {
+        "amount": 10,
+        "title": "11 คูปอง",
+        "available": true
+      },
+      {
+        "amount": 20,
+        "title": "24 คูปอง",
+        "available": true
+      },
+      {
+        "amount": 50,
+        "title": "60 คูปอง",
+        "available": true
+      },
+      {
+        "amount": 90,
+        "title": "110 คูปอง",
+        "available": true
+      },
+      {
+        "amount": 150,
+        "title": "185 คูปอง",
+        "available": true
+      },
+      {
+        "amount": 300,
+        "title": "370 คูปอง",
+        "available": true
+      },
+      {
+        "amount": 500,
+        "title": "620 คูปอง",
+        "available": true
+      },
+      {
+        "amount": 1000,
+        "title": "1,240 คูปอง",
+        "available": true
+      }
+    ]
+  },
+  {
+    "code": "FREEFIRE",
+    "format": "/^\\d{7,11}$/",
+    "servers": [],
+    "products": [
+      {
+        "amount": 90.02,
+        "title": "BP Card",
+        "available": true
+      },
+      {
+        "amount": 33.31,
+        "title": "สมาชิกเพชรมินิรายสัปดาห์ · 200 เพชร",
+        "available": true
+      },
+      {
+        "amount": 67.01,
+        "title": "สมาชิกเพชรรายสัปดาห์ · 450 เพชร",
+        "available": true
+      },
+      {
+        "amount": 300.01,
+        "title": "สมาชิกเพชรรายเดือน · 2,600 เพชร",
+        "available": true
+      },
+      {
+        "amount": 10,
+        "title": "33 เพชร",
+        "available": true
+      },
+      {
+        "amount": 20,
+        "title": "68 เพชร",
+        "available": true
+      },
+      {
+        "amount": 50,
+        "title": "172 เพชร",
+        "available": true
+      },
+      {
+        "amount": 90,
+        "title": "310 เพชร",
+        "available": true
+      },
+      {
+        "amount": 150,
+        "title": "517 เพชร",
+        "available": true
+      },
+      {
+        "amount": 200,
+        "title": "690 เพชร",
+        "available": true
+      },
+      {
+        "amount": 300,
+        "title": "1,052 เพชร",
+        "available": true
+      },
+      {
+        "amount": 500,
+        "title": "1,801 เพชร",
+        "available": true
+      },
+      {
+        "amount": 1000,
+        "title": "3,698 เพชร",
+        "available": true
+      }
+    ]
+  },
+  {
+    "code": "GENSHIN",
+    "format": "/^[1-9]{1}[0-9]{1,9} [A-Z]{2}$/",
+    "servers": [
+      {
+        "value": "AS",
+        "name": "Asia"
+      },
+      {
+        "value": "US",
+        "name": "America"
+      },
+      {
+        "value": "EU",
+        "name": "Europe"
+      },
+      {
+        "value": "CN",
+        "name": "Taiwan, Hongkong, Macau"
+      }
+    ],
+    "products": [
+      {
+        "amount": 179.02,
+        "title": "พรแห่งดวงจันทร์",
+        "available": true
+      },
+      {
+        "amount": 35,
+        "title": "60 Genesis Crystals",
+        "available": false
+      },
+      {
+        "amount": 179,
+        "title": "330 Genesis Crystals",
+        "available": false
+      },
+      {
+        "amount": 549,
+        "title": "1,090 Genesis Crystals",
+        "available": true
+      },
+      {
+        "amount": 1100,
+        "title": "2,240 Genesis Crystals",
+        "available": true
+      },
+      {
+        "amount": 1800,
+        "title": "3,880 Genesis Crystals",
+        "available": true
+      },
+      {
+        "amount": 3700,
+        "title": "8,080 Genesis Crystals",
+        "available": true
+      },
+      {
+        "amount": 35.01,
+        "title": "60 Chronal Nexus",
+        "available": true
+      },
+      {
+        "amount": 179.01,
+        "title": "330 Chronal Nexus",
+        "available": true
+      },
+      {
+        "amount": 549.01,
+        "title": "1,090 Chronal Nexus",
+        "available": true
+      },
+      {
+        "amount": 1100.01,
+        "title": "2,240 Chronal Nexus",
+        "available": true
+      },
+      {
+        "amount": 1800.01,
+        "title": "3,880 Chronal Nexus",
+        "available": true
+      },
+      {
+        "amount": 3700.01,
+        "title": "8,080 Chronal Nexus",
+        "available": true
+      }
+    ]
+  },
+  {
+    "code": "PUBGM",
+    "format": "/^[1-9]{1}\\d{1,11}$/",
+    "servers": [],
+    "products": [
+      {
+        "amount": 33,
+        "title": "60 UC",
+        "available": true
+      },
+      {
+        "amount": 165,
+        "title": "325 UC",
+        "available": true
+      },
+      {
+        "amount": 330,
+        "title": "660 UC",
+        "available": true
+      },
+      {
+        "amount": 825,
+        "title": "1,800 UC",
+        "available": true
+      },
+      {
+        "amount": 1650,
+        "title": "3,850 UC",
+        "available": true
+      },
+      {
+        "amount": 3300,
+        "title": "8,100 UC",
+        "available": true
+      }
+    ]
+  },
+  {
+    "code": "MLBB",
+    "format": "/^[0-9]{5,12} [0-9]{1,7}$/i",
+    "servers": [],
+    "products": [
+      {
+        "amount": 58.02,
+        "title": "Weekly Diamond Pass",
+        "available": true
+      },
+      {
+        "amount": 300.02,
+        "title": "Twilight Pass",
+        "available": true
+      },
+      {
+        "amount": 30,
+        "title": "55 เพชร",
+        "available": true
+      },
+      {
+        "amount": 47,
+        "title": "86 เพชร",
+        "available": true
+      },
+      {
+        "amount": 87,
+        "title": "165 เพชร",
+        "available": true
+      },
+      {
+        "amount": 90,
+        "title": "172 เพชร",
+        "available": true
+      },
+      {
+        "amount": 135,
+        "title": "257 เพชร",
+        "available": true
+      },
+      {
+        "amount": 139,
+        "title": "275 เพชร",
+        "available": false
+      },
+      {
+        "amount": 284,
+        "title": "565 เพชร",
+        "available": false
+      },
+      {
+        "amount": 360,
+        "title": "706 เพชร",
+        "available": true
+      },
+      {
+        "amount": 1080,
+        "title": "2,195 เพชร",
+        "available": true
+      },
+      {
+        "amount": 1800,
+        "title": "3,688 เพชร",
+        "available": true
+      },
+      {
+        "amount": 2700,
+        "title": "5,532 เพชร",
+        "available": true
+      },
+      {
+        "amount": 4500,
+        "title": "9,288 เพชร",
+        "available": true
+      }
+    ]
+  },
+  {
+    "code": "HONKAISR",
+    "format": "/^[1-9]{1}[0-9]{1,9} [A-Z]{2}$/",
+    "servers": [
+      {
+        "value": "AS",
+        "name": "Asia"
+      },
+      {
+        "value": "US",
+        "name": "America"
+      },
+      {
+        "value": "EU",
+        "name": "Europe"
+      },
+      {
+        "value": "CN",
+        "name": "Taiwan, Hongkong, Macau"
+      }
+    ],
+    "products": [
+      {
+        "amount": 179.01,
+        "title": "Express Supply Pass",
+        "available": true
+      },
+      {
+        "amount": 35,
+        "title": "60 Oneiric Shard",
+        "available": false
+      },
+      {
+        "amount": 179,
+        "title": "330 Oneiric Shard",
+        "available": true
+      },
+      {
+        "amount": 549,
+        "title": "1,090 Oneiric Shard",
+        "available": false
+      },
+      {
+        "amount": 1100,
+        "title": "2,240 Oneiric Shard",
+        "available": true
+      },
+      {
+        "amount": 1800,
+        "title": "3,880 Oneiric Shard",
+        "available": true
+      },
+      {
+        "amount": 3700,
+        "title": "8,080 Oneiric Shard",
+        "available": true
+      }
+    ]
+  },
+  {
+    "code": "COD-M",
+    "format": "/^\\d{5,25}$/",
+    "servers": [],
+    "products": [
+      {
+        "amount": 20,
+        "title": "48 CP",
+        "available": true
+      },
+      {
+        "amount": 50,
+        "title": "126 CP",
+        "available": true
+      },
+      {
+        "amount": 90,
+        "title": "227 CP",
+        "available": true
+      },
+      {
+        "amount": 100,
+        "title": "252 CP",
+        "available": true
+      },
+      {
+        "amount": 150,
+        "title": "378 CP",
+        "available": true
+      },
+      {
+        "amount": 300,
+        "title": "792 CP",
+        "available": true
+      },
+      {
+        "amount": 500,
+        "title": "1,440 CP",
+        "available": true
+      },
+      {
+        "amount": 1000,
+        "title": "3,000 CP",
+        "available": true
+      }
+    ]
+  },
+  {
+    "code": "ZZZERO",
+    "format": "/^[1-9]{1}[0-9]{1,9} [A-Z]{2}$/",
+    "servers": [
+      {
+        "value": "AS",
+        "name": "Asia"
+      },
+      {
+        "value": "US",
+        "name": "America"
+      },
+      {
+        "value": "EU",
+        "name": "Europe"
+      },
+      {
+        "value": "CN",
+        "name": "Taiwan, Hongkong, Macau"
+      }
+    ],
+    "products": [
+      {
+        "amount": 179.01,
+        "title": "Inter-Knot Membership",
+        "available": true
+      },
+      {
+        "amount": 35,
+        "title": "60 Monochrome",
+        "available": false
+      },
+      {
+        "amount": 179,
+        "title": "330 Monochrome",
+        "available": true
+      },
+      {
+        "amount": 549,
+        "title": "1,090 Monochrome",
+        "available": true
+      },
+      {
+        "amount": 1100,
+        "title": "2,240 Monochrome",
+        "available": false
+      },
+      {
+        "amount": 1800,
+        "title": "3,880 Monochrome",
+        "available": true
+      },
+      {
+        "amount": 3700,
+        "title": "8,080 Monochrome",
+        "available": true
+      }
+    ]
+  },
+  {
+    "code": "ARENABO",
+    "format": "/^[1-9]{1}[0-9]{7,9}$/",
+    "servers": [],
+    "products": [
+      {
+        "amount": 43.02,
+        "title": "Beginner Select",
+        "available": true
+      },
+      {
+        "amount": 110.02,
+        "title": "Bulletproof Case Privileges",
+        "available": true
+      },
+      {
+        "amount": 189.03,
+        "title": "Advanced Battle Pass",
+        "available": true
+      },
+      {
+        "amount": 335.02,
+        "title": "Composite Case Privileges",
+        "available": true
+      },
+      {
+        "amount": 559.02,
+        "title": "Premium Battle Pass",
+        "available": true
+      },
+      {
+        "amount": 39,
+        "title": "66 Bonds",
+        "available": true
+      },
+      {
+        "amount": 189,
+        "title": "335 Bonds",
+        "available": true
+      },
+      {
+        "amount": 375,
+        "title": "675 Bonds",
+        "available": true
+      },
+      {
+        "amount": 939,
+        "title": "1,690 Bonds",
+        "available": true
+      },
+      {
+        "amount": 1870,
+        "title": "3,400 Bonds",
+        "available": true
+      },
+      {
+        "amount": 3750,
+        "title": "6,820 Bonds",
+        "available": true
+      }
+    ]
+  },
+  {
+    "code": "WUWAVEST",
+    "format": "/^[1-9]{1}\\d{1,9} [A-Z]{2,3}$/",
+    "servers": [
+      {
+        "value": "SEA",
+        "name": "SEA"
+      },
+      {
+        "value": "AS",
+        "name": "Asia"
+      },
+      {
+        "value": "US",
+        "name": "America"
+      },
+      {
+        "value": "EU",
+        "name": "Europe"
+      },
+      {
+        "value": "CN",
+        "name": "Taiwan, Hongkong, Macau"
+      }
+    ],
+    "products": [
+      {
+        "amount": 179.02,
+        "title": "Lunite Subscription",
+        "available": true
+      },
+      {
+        "amount": 35,
+        "title": "60 Lunites",
+        "available": true
+      },
+      {
+        "amount": 179,
+        "title": "330 Lunites",
+        "available": true
+      },
+      {
+        "amount": 549,
+        "title": "1,090 Lunites",
+        "available": true
+      },
+      {
+        "amount": 1100,
+        "title": "2,240 Lunites",
+        "available": true
+      },
+      {
+        "amount": 1800,
+        "title": "3,880 Lunites",
+        "available": true
+      },
+      {
+        "amount": 3700,
+        "title": "8,080 Lunites",
+        "available": true
+      }
+    ]
+  },
+  {
+    "code": "IDENTITYV",
+    "format": "/^[1-9]{1}\\d{1,11} [A-Z]{2}$/",
+    "servers": [
+      {
+        "value": "AS",
+        "name": "Asia"
+      },
+      {
+        "value": "EU",
+        "name": "North America & Europe"
+      }
+    ],
+    "products": [
+      {
+        "amount": 34,
+        "title": "66 Echoes",
+        "available": true
+      },
+      {
+        "amount": 101,
+        "title": "203 Echoes",
+        "available": false
+      },
+      {
+        "amount": 169,
+        "title": "335 Echoes",
+        "available": true
+      },
+      {
+        "amount": 339,
+        "title": "759 Echoes",
+        "available": true
+      },
+      {
+        "amount": 1019,
+        "title": "2,227 Echoes",
+        "available": false
+      },
+      {
+        "amount": 1699,
+        "title": "3,663 Echoes",
+        "available": true
+      },
+      {
+        "amount": 3399,
+        "title": "7,249 Echoes",
+        "available": true
+      }
+    ]
+  },
+  null,
+  null,
+  null,
+  {
+    "code": "DRAGONRAJA",
+    "format": "/^[1-9]{1}[0-9]{1,11}$/",
+    "servers": [],
+    "products": [
+      {
+        "amount": 480.02,
+        "title": "Investment Fund",
+        "available": true
+      },
+      {
+        "amount": 640.02,
+        "title": "Investment Fund II",
+        "available": true
+      },
+      {
+        "amount": 33,
+        "title": "66 Coupons",
+        "available": true
+      },
+      {
+        "amount": 130,
+        "title": "264 Coupons",
+        "available": true
+      },
+      {
+        "amount": 488,
+        "title": "1,098 Coupons",
+        "available": true
+      },
+      {
+        "amount": 975,
+        "title": "2,246 Coupons",
+        "available": true
+      },
+      {
+        "amount": 1625,
+        "title": "3,768 Coupons",
+        "available": true
+      },
+      {
+        "amount": 3250,
+        "title": "7,546 Coupons",
+        "available": true
+      },
+      {
+        "amount": 6500,
+        "title": "15,092 Coupons",
+        "available": true
+      }
+    ]
+  },
+  {
+    "code": "HEARTOPIA",
+    "format": "/^\\d{15,20} [\\da-z]{5,10}$/i",
+    "servers": [],
+    "products": [
+      {
+        "amount": 19.02,
+        "title": "GAMG Junior Membership",
+        "available": true
+      },
+      {
+        "amount": 99.02,
+        "title": "GAMG Formal Membership",
+        "available": true
+      },
+      {
+        "amount": 15,
+        "title": "20 Heart Diamond",
+        "available": true
+      },
+      {
+        "amount": 33,
+        "title": "60 Heart Diamond",
+        "available": true
+      },
+      {
+        "amount": 169,
+        "title": "320 Heart Diamond",
+        "available": true
+      },
+      {
+        "amount": 339,
+        "title": "730 Heart Diamond",
+        "available": true
+      },
+      {
+        "amount": 639,
+        "title": "1,370 Heart Diamond",
+        "available": true
+      },
+      {
+        "amount": 990,
+        "title": "2,130 Heart Diamond",
+        "available": true
+      },
+      {
+        "amount": 1650,
+        "title": "3,550 Heart Diamond",
+        "available": true
+      },
+      {
+        "amount": 3190,
+        "title": "7,050 Heart Diamond",
+        "available": true
+      }
+    ]
+  }
+]

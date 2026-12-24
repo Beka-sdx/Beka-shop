@@ -1,0 +1,91 @@
+import {env} from 'cloudflare:workers';
+
+export class ProviderError extends Error {}
+export type Link={ip:string,host:string,tested:number,observed:string,connected:boolean};
+const empty:Link={ip:'',host:'',tested:0,observed:'',connected:false};
+const slot='wepay-relay-v1';
+
+export function publicV4(ip:string) {
+ if(!/^(?:0|[1-9]\d{0,2})(?:\.(?:0|[1-9]\d{0,2})){3}$/.test(ip))return false;
+ const parts=ip.split('.').map(Number),[a,b,c]=parts;
+ return !parts.some(n=>n>255)&&a>0&&a<224&&a!==10&&a!==127&&
+ !(a===100&&b>=64&&b<=127)&&!(a===169&&b===254)&&!(a===172&&b>=16&&b<=31)&&
+ !(a===192&&(b===168||(b===0&&(c===0||c===2))||(b===88&&c===99)))&&
+ !(a===198&&(b===18||b===19||(b===51&&c===100)))&&!(a===203&&b===0&&c===113);
+}
+function domain(value:string){
+ if(!value)return '';
+ const host=value.toLowerCase().replace(/^https:\/\//,'').replace(/\/(beka-wepay\.php)?$/,'');
+ if(host.length>253||!/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)||/\.(internal|local|localhost|invalid|test|onion|home|arpa|example|localdomain|chatgpt\.site|workers\.dev)$/.test(host))
+  throw new ProviderError('กรอกชื่อโดเมน HTTPS ของเซิร์ฟเวอร์ เช่น pay.yourshop.com โดยไม่ใส่พอร์ตหรือพาธอื่น');
+ return host
+}
+export async function readLink():Promise<Link>{
+ const raw=await env.DB.prepare('SELECT value FROM shop_settings WHERE id=?').bind(slot).first<string>('value');
+ return raw?JSON.parse(raw):{...empty}
+}
+export async function saveLink(ip:unknown,host:unknown):Promise<Link>{
+ if(typeof ip!=='string'||typeof host!=='string'||!publicV4(ip.trim()))throw new ProviderError('กรุณากรอก IPv4 สาธารณะที่ wePAY อนุมัติให้ครบ 4 ชุด');
+ const next={...empty,ip:ip.trim(),host:domain(host.trim())};
+ const old=await readLink();
+ if(old.ip===next.ip&&old.host===next.host)return old;
+ const saved=await env.DB.prepare("INSERT OR REPLACE INTO shop_settings(id,value) SELECT ?,? WHERE NOT EXISTS (SELECT 1 FROM wepay_jobs WHERE state IN ('pending','sending','review'))").bind(slot,JSON.stringify(next)).run();
+ if(!saved.meta.changes)throw new ProviderError('มีรายการ wePAY ที่ยังไม่ทราบผล โปรดตรวจสอบก่อนเปลี่ยน IP');
+ return next
+}
+async function sign(body:string){
+ const key=env.BEKA_RELAY_SIGNING_KEY;
+ if(!key)throw new ProviderError('ยังไม่ได้ตั้งค่ากุญแจสำหรับเชื่อมเซิร์ฟเวอร์');
+ const k=await crypto.subtle.importKey('pkcs8',Uint8Array.from(atob(key),c=>c.charCodeAt(0)),{name:'Ed25519'},false,['sign']);
+ const signature=await crypto.subtle.sign('Ed25519',k,new TextEncoder().encode(body));
+ return btoa(String.fromCharCode(...new Uint8Array(signature)))
+}
+type Reply={nonce:string,ip?:string,error?:string,data?:Record<string,unknown>};
+const notices:Record<string,string>={
+ IP_MISMATCH:'IP ขาออกของเซิร์ฟเวอร์ไม่ตรงกับ IP ที่บันทึกไว้',
+ IP_CHECK:'ตรวจ IP ขาออกไม่ได้ ลองใหม่ภายหลัง',
+ NO_ACCOUNT:'IP ตรงแล้ว กรุณาตั้งค่าบัญชี wePAY ที่เซิร์ฟเวอร์ PHP',
+ CONFIG:'ตรวจไฟล์ตั้งค่าและโดเมนของตัวกลาง PHP',
+ LIMITED:'กรุณารอสักครู่แล้วลองใหม่',CLOSED:'ตัวกลางปิดการใช้เครดิตจริงอยู่',
+ STORAGE:'ตรวจสิทธิ์เขียนในโฟลเดอร์ส่วนตัวของตัวกลาง',
+ UPSTREAM:'ตัวกลางไม่ได้รับคำตอบจาก wePAY'
+};
+export async function relay(link:Link,fields:Record<string,string>){
+ if(!link.host||!publicV4(link.ip))throw new ProviderError('บันทึก IP และโดเมนของตัวกลางให้ครบก่อนทดสอบ');
+ const url='https://'+domain(link.host)+'/beka-wepay.php';
+ const nonce=crypto.randomUUID();
+ const body=JSON.stringify({at:Math.floor(Date.now()/1000),nonce,host:link.host,ip:link.ip,fields});
+ const signature=await sign(body);
+ try{
+  const res=await fetch(url,{method:'POST',redirect:'error',cache:'no-store',headers:{'Content-Type':'application/json','X-Beka-Signature':signature},body,signal:AbortSignal.timeout(16500)});
+  if(!res.ok||!res.headers.get('content-type')?.startsWith('application/json'))throw Error();
+  const value=await res.json() as Reply;
+  if(value.nonce!==nonce)throw Error();
+  if(value.ip&&!publicV4(value.ip))throw Error();
+  if(value.error)return value;
+  if(!value.ip||value.ip!==link.ip||!value.data||!/^\d{5}$/.test(String(value.data.code)))throw Error();
+  return value
+ }catch{throw new ProviderError('ติดต่อเซิร์ฟเวอร์ไม่ได้ ตรวจโดเมน HTTPS ไฟล์ beka-wepay.php และเวลาบนเซิร์ฟเวอร์')}
+}
+export function relayIssue(r:Reply){
+ return notices[r.error||'']||'ตัวกลางยังไม่พร้อม โปรดตรวจการตั้งค่า'
+}
+export async function probe(){
+ const saved=await readLink();
+ if(!saved.ip||!saved.host)throw new ProviderError('บันทึก IP และโดเมนของเซิร์ฟเวอร์ก่อนทดสอบ');
+ const next={...saved,observed:'',tested:Date.now(),connected:false};
+ let notice='',code='';
+ try{
+  const v=await relay(saved,{type:'balance_inquiry'});
+  next.observed=v.ip||'';
+  if(v.error)notice=relayIssue(v);
+  else{
+   code=String(v.data?.code||'');
+   next.connected=code==='00000'&&v.ip===saved.ip&&v.data?.available_balance!=null&&Number.isFinite(Number(v.data.available_balance));
+   if(!next.connected&&code==='00000')notice='คำตอบยอดเงินไม่สมบูรณ์';
+  }
+ }catch(e){notice=e instanceof ProviderError?e.message:'ตรวจสอบการเชื่อมต่อไม่ได้'}
+ const res=await env.DB.prepare('UPDATE shop_settings SET value=? WHERE id=? AND value=?').bind(JSON.stringify(next),slot,JSON.stringify(saved)).run();
+ if(!res.meta.changes)throw new ProviderError('การตั้งค่าถูกเปลี่ยนในอีกหน้าต่าง กรุณาเปิดใหม่');
+ return {link:next,notice,code};
+}
