@@ -3,7 +3,7 @@ import { env } from "cloudflare:workers";
 
 type Config = { SUPABASE_URL?: string; SUPABASE_PUBLISHABLE_KEY?: string; SHOP_OWNER?: string; SHOP_OWNER_ID?: string };
 const cookie = "__Host-beka";
-const secure = { "Cache-Control":"private, no-store", "Referrer-Policy":"no-referrer", "X-Content-Type-Options":"nosniff" };
+const secure = { "Cache-Control":"private, no-store", "Referrer-Policy":"same-origin", "X-Content-Type-Options":"nosniff" };
 function session(value:string, seconds:number) {
   return cookie+"="+value+"; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age="+seconds;
 }
@@ -11,7 +11,7 @@ function redirect(location:string, token="", ttl=0) {
   return new Response(null,{status:303,headers:{...secure,Location:location,"Set-Cookie":session(token,ttl)}});
 }
 function form(next:string, message="",code=200, show=true, register=false) {
-  return new Response(`<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  return new Response(`<!doctype html><html lang="th"><meta charset="utf-8"><meta name="referrer" content="same-origin"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>บัญชีสมาชิก | BEKA SHOP</title><style>
 *{box-sizing:border-box}body{margin:0;background:#fff7eb;color:#392421;font:16px/1.6 system-ui,sans-serif;display:grid;min-height:100svh;place-items:center;padding:16px}
 main{width:min(420px,100%);padding:30px;background:white;border:1px solid #f1ddcf;border-radius:24px;box-shadow:0 12px 45px #76370910}
@@ -43,16 +43,18 @@ async function handle(req:Request, config:Config, forward:(request:Request)=>Pro
     const reg=next!=="/admin"&&u.searchParams.get("mode")==="signup";
     if(!ready)return form(next,"กำลังเชื่อมต่อระบบสมาชิก ขณะนี้ยังไม่เปิดให้สมัครหรือเข้าสู่ระบบ",503,false,reg);
     if(req.method==="GET")return form(next,"",200,true,reg);
-    if(req.method!=="POST"||req.headers.get("origin")!==u.origin||!req.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded"))return new Response(null,{status:403});
-    if(Number(req.headers.get("content-length")||9999)>4096)return new Response(null,{status:413});
+    if(req.method!=="POST"||req.headers.get("origin")!==u.origin||!req.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded"))return form(next,"ตรวจสอบที่มาของแบบฟอร์มไม่ได้ กรุณาเปิดหน้านี้ใหม่จากเว็บไซต์ BEKA SHOP",403,false,reg);
+    if(Number(req.headers.get("content-length")||0)>4096)return form(next,"ข้อมูลยาวเกินกำหนด",413,true,reg);
     try{
-      const fields=new URLSearchParams(await req.text()),email=(fields.get("email")||"").trim(),password=fields.get("password")||"",signup=fields.get("mode")==="signup";
+      const body=await req.text();
+      if(body.length>4096)return form(next,"ข้อมูลยาวเกินกำหนด",413,true,reg);
+      const fields=new URLSearchParams(body),email=(fields.get("email")||"").trim(),password=fields.get("password")||"",signup=fields.get("mode")==="signup";
       if(signup!==reg)return form(next,"กรุณาเลือกวิธีเข้าสู่ระบบอีกครั้ง",400,true,reg);
       if(signup&&password!==fields.get("confirm"))return form(next,"รหัสผ่านทั้งสองช่องไม่ตรงกัน",400,true,true);
       if(!email||email.length>254||!password||password.length>128||(signup&&password.length<10))return form(next,"กรุณาตรวจอีเมลและความยาวรหัสผ่าน",400,true,reg);
       const res=await auth(signup?"signup?redirect_to="+encodeURIComponent("https://beka-shop.nakamuralove24.workers.dev/account"):"token?grant_type=password",{email,password});
-      if(res.status===429)return form(next,"กรุณารอสักครู่แล้วลองอีกครั้ง",429);
-      if(!res.ok)return form(next,signup?"สมัครไม่ได้ กรุณาตรวจอีเมลและรหัสผ่าน หรือติดต่อร้าน":"เข้าสู่ระบบไม่ได้ กรุณาตรวจข้อมูลและยืนยันอีเมลก่อน",400);
+      if(res.status===429)return form(next,"กรุณารอสักครู่แล้วลองอีกครั้ง",429,true,reg);
+      if(!res.ok)return form(next,signup?"สมัครไม่ได้ กรุณาตรวจอีเมลและรหัสผ่าน หรือติดต่อร้าน":"เข้าสู่ระบบไม่ได้ กรุณาตรวจข้อมูลและยืนยันอีเมลก่อน",400,true,reg);
       const data=await res.json() as any;
       if(signup)return form(next,data.access_token?"สมัครสำเร็จ กรุณาเข้าสู่ระบบ":"โปรดตรวจอีเมลเพื่อยืนยันบัญชี แล้วกลับมาเข้าสู่ระบบ");
       if(!data.user?.email_confirmed_at||!data.access_token)return form(next,"กรุณายืนยันอีเมลก่อน",401);
