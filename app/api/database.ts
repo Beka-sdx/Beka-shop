@@ -4,21 +4,56 @@ import postgres from 'postgres';
 
 // Worker sockets belong to a single incoming request. Supavisor pools server connections.
 const context = new AsyncLocalStorage<postgres.Sql | postgres.TransactionSql>();
+// Only fixed labels and known driver codes may reach Workers Logs.
+const knownCodes = new Set([
+  'CONNECT_TIMEOUT', 'CONNECTION_CLOSED', 'CONNECTION_ENDED', 'CONNECTION_DESTROYED',
+  'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN',
+  'ERR_TLS_CERT_ALTNAME_INVALID', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+  'SELF_SIGNED_CERT_IN_CHAIN', 'CERT_HAS_EXPIRED', 'ERR_INVALID_URL'
+]);
+function failureCode(error:unknown) {
+  const code = (error as {code?:unknown} | null)?.code;
+  if (typeof code === 'string' && (knownCodes.has(code) ||
+    (error instanceof postgres.PostgresError && /^[A-Z0-9]{5}$/.test(code)))) return code;
+  return 'unavailable';
+}
+function configHint(url:string) {
+  try {
+    const target = new URL(url);
+    if (!['postgresql:', 'postgres:'].includes(target.protocol)) return 'invalid_protocol';
+    if (!target.password || /YOUR-PASSWORD|YOUR-DATABASE-PASSWORD|^PASSWORD$/i.test(target.password))
+      return 'check_password';
+    if (!target.hostname.endsWith('.pooler.supabase.com')) return 'check_pooler_host';
+    const project = env.SUPABASE_URL?.trim();
+    if (project && target.username !== 'beka_runtime.' + new URL(project).hostname.split('.')[0])
+      return 'check_pooler_user';
+    if (target.port !== '6543') return 'check_pooler_port';
+    if (target.pathname !== '/postgres') return 'check_database_name';
+    return 'pooler_format';
+  } catch { return 'invalid_url'; }
+}
+
 export function database(handler: (req: Request) => Promise<Response>) {
   return async (req: Request) => {
     const url = env.SUPABASE_DB_URL?.trim();
-    if (!url) return unavailable();
-    const sql = postgres(url, {
-      max: 1, prepare: false, fetch_types: false, connect_timeout: 8,
-      ssl: 'verify-full',
-    });
+    if (!url) {
+      console.error('shop.request', {stage:'config',code:'missing_db_url'});
+      return unavailable();
+    }
+    let sql:postgres.Sql | undefined;
     try {
+      sql = postgres(url, {
+        max: 1, prepare: false, fetch_types: false, connect_timeout: 8,
+        ssl: 'verify-full',
+      });
       return await context.run(sql, () => handler(req));
     } catch (error) {
-      console.error('shop.request', error instanceof postgres.PostgresError ? error.code : 'unavailable');
+      console.error('shop.request', {
+        stage:sql ? 'request' : 'config', code:failureCode(error), hint:configHint(url)
+      });
       return unavailable();
     } finally {
-      await sql.end({ timeout: 2 });
+      if (sql) await sql.end({timeout:2}).catch(() => console.warn('shop.close','failed'));
     }
   };
 }
