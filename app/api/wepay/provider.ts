@@ -3,7 +3,7 @@ import {service,ref,type Order} from '../../catalog';
 import raw from './descriptions.json';
 const descriptions:Record<string,Record<string,string>>=raw;
 const endpoint='https://www.wepay.in.th/client_api.json.php';
-const callback='https://beka-shop.workspace-713231.chatgpt.site/api/wepay/callback';
+const callback='https://beka-shop.nakamuralove24.workers.dev/api/wepay/callback';
 type Job={order_id:string,state:string,dest_ref:string,transaction_id:string|null};
 import {ProviderError,readLink,relay,relayIssue,probe,saveLink,type Link} from './relay';
 export {ProviderError};
