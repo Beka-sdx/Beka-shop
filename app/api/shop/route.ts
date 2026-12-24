@@ -18,6 +18,7 @@ async function settings():Promise<Options>{
 }
 export async function GET(req:Request){
  const identity=ident(req),{owner,admin}=identity;const query=new URL(req.url).searchParams;
+ if(query.has('slip'))return slipHandler(req,query.get('slip')||'',identity);
  if(query.has('area'))return dashboard(identity,query);
  if(query.has('history')){
   if(!owner)return fail();
@@ -30,10 +31,20 @@ export async function GET(req:Request){
 }
 export async function POST(req:Request){
  const identity=ident(req),{admin,owner,signed}=identity;
+ const slipId=new URL(req.url).searchParams.get('slip');
+ if(slipId!==null)return slipHandler(req,slipId,identity);
  if(!owner||!req.headers.get('content-type')?.startsWith('application/json')||!req.headers.has('x-beka-client')||req.headers.get('sec-fetch-site')==='cross-site')return fail('ไม่สามารถส่งคำขอได้',403);
  const raw=await req.text();if(raw.length>40000)return fail();
  let p;try{p=JSON.parse(raw)}catch{return fail()}
  if(!p||typeof p!=='object')return fail();
+ if((p.action==='submit'||p.action==='update')&&admin||p.action==='cancel'){
+  if(typeof p.id!=='string')return fail();
+  await paymentTables();
+  if(p.action==='submit'||(p.action==='update'&&p.status!==3)){
+   const paid=await env.DB.prepare('SELECT 1 FROM orders o JOIN beka_receipts r ON o.id=r.order_id AND o.price=r.price WHERE o.id=? AND o.demo=0 AND o.status IN (0,1)').bind(p.id).first();
+   if(!paid||!slipConfig().ready)return fail('ต้องตรวจสลิปผ่านก่อนดำเนินการ',409);
+  }
+ }
  if(p.action==='join'){
   if(!signed)return fail('กรุณาเข้าสู่ระบบ',401);
   await ensure(owner);
@@ -67,11 +78,11 @@ export async function POST(req:Request){
   return json({options:safe})
  }
  if(p.action==='update'&&admin&&[1,2,3].includes(p.status)){
-  const res=await env.DB.prepare("UPDATE orders SET status=? WHERE id=? AND status IN (0,1) AND NOT EXISTS (SELECT 1 FROM wepay_jobs WHERE order_id=orders.id)").bind(p.status,p.id).run()
+  const res=await env.DB.prepare("UPDATE orders SET status=? WHERE id=? AND status IN (0,1) AND NOT EXISTS (SELECT 1 FROM beka_receipts WHERE order_id=orders.id AND ?=3) AND NOT EXISTS (SELECT 1 FROM wepay_jobs WHERE order_id=orders.id)").bind(p.status,p.id,p.status).run()
   return res.meta.changes?json({ok:true}):fail('สถานะเปลี่ยนไปแล้ว กรุณาโหลดใหม่')
  }
  if(p.action==='cancel'){
-  const res=await env.DB.prepare('UPDATE orders SET status=3 WHERE id=? AND owner=? AND status=0 AND NOT EXISTS (SELECT 1 FROM wepay_jobs WHERE order_id=orders.id)').bind(p.id,owner).run()
+  const res=await env.DB.prepare('UPDATE orders SET status=3 WHERE id=? AND owner=? AND status=0 AND NOT EXISTS (SELECT 1 FROM beka_receipts WHERE order_id=orders.id) AND NOT EXISTS (SELECT 1 FROM wepay_jobs WHERE order_id=orders.id)').bind(p.id,owner).run()
   return res.meta.changes?json({ok:true}):fail('ไม่สามารถยกเลิกรายการนี้ได้ กรุณาโหลดใหม่')
  }
  if(p.action!=='order')return fail();
@@ -81,6 +92,7 @@ export async function POST(req:Request){
 
  const pack=packs(g,c)[p.index];
  if((live(c)&&!c.offers[g.id])||p.demo!==!live(c)||!pack||pack.price!==p.price||pack.title!==p.item)return fail("แพ็กเกจมีการเปลี่ยนแปลง กรุณาโหลดหน้าเว็บใหม่");
+ if(!live(c)||!slipConfig().ready||!pack.amount||!service(g.id)?.code||pack.price<=0)return fail('ร้านยังไม่เปิดรับรายการนี้',409);
  const member=await env.DB.prepare('SELECT paused FROM members WHERE owner=?').bind(owner).first<{paused:number}>();
  if(!member)await ensure(owner);
  if(member?.paused)return fail('บัญชีนี้ถูกพักการสั่งซื้อ กรุณาติดต่อร้านทาง LINE',403);
@@ -90,3 +102,53 @@ export async function POST(req:Request){
  const res=await env.DB.prepare('INSERT INTO orders(id,owner,created,game,uid,region,item,price,status,demo,provider_amount,provider_company) SELECT ?,?,?,?,?,?,?,?,0,?,?,? WHERE (SELECT count(*) FROM orders WHERE owner=? AND created>?)<10 AND EXISTS (SELECT 1 FROM members WHERE owner=? AND paused=0)').bind(id,owner,created,g.id,p.uid,p.region,pack.title,pack.price,order.demo,pack.amount?pack.amount.toFixed(2):null,pack.amount?service(g.id)?.code||null:null,owner,created-60000,owner).run();
  return res.meta.changes?json({order}):fail("กรุณารอสักครู่ก่อนทำรายการใหม่",429)
 }
+
+// Payment verification runs on the server. Do not persist uploaded images.
+function slipConfig(){
+ const e=env as any;
+ const origin=String(e.SLIP2GO_ORIGIN||"").replace(/\/$/,"");
+ const receiver={accountType:String(e.SLIP2GO_ACCOUNT_TYPE||""),accountNumber:String(e.SLIP2GO_ACCOUNT_NUMBER||""),accountNameTH:String(e.SLIP2GO_ACCOUNT_NAME_TH||"").trim()};
+ const ready=e.BEKA_SALES==="enabled"&&e.SLIP2GO_SECRET&&/^https:\/\/[a-z0-9-]+\.slip2go\.com$/.test(origin)&&/^\d{5}$/.test(receiver.accountType)&&/^\d{8,18}$/.test(receiver.accountNumber)&&receiver.accountNameTH.length>=3;
+ return {ready,origin,receiver,secret:e.SLIP2GO_SECRET};
+}
+async function paymentTables(){
+ await env.DB.batch([
+  env.DB.prepare("CREATE TABLE IF NOT EXISTS beka_receipts(order_id TEXT PRIMARY KEY REFERENCES orders(id), trans_ref TEXT NOT NULL UNIQUE, price INTEGER NOT NULL, transferred INTEGER NOT NULL, verified INTEGER NOT NULL)"),
+  env.DB.prepare("CREATE TABLE IF NOT EXISTS beka_checks(order_id TEXT PRIMARY KEY REFERENCES orders(id), attempts INTEGER NOT NULL, last_try INTEGER NOT NULL)")
+ ]);
+}
+function verifiedSlip(data:any,price:number,created:number,now:number){
+ const t=Date.parse(data?.dateTime);
+ return typeof data?.transRef==="string"&&/^[a-zA-Z0-9._-]{1,128}$/.test(data.transRef)&&Number.isSafeInteger(price)&&price>0&&data.amount===price&&Number.isFinite(t)&&t>=created&&t<=now+60000&&t<=created+1800000;
+}
+async function slipHandler(req:Request,id:string,identity:ReturnType<typeof ident>){
+ const config=slipConfig();
+ if(!identity.signed||!/^BK-[A-F0-9]{12}$/.test(id))return fail("กรุณาเข้าสู่ระบบ",401);
+ if(!config.ready)return fail("ยังไม่เปิดรับชำระเงิน",503);
+ const order=await env.DB.prepare("SELECT owner,created,price,status FROM orders WHERE id=? AND demo=0 AND provider_company IS NOT NULL AND provider_amount IS NOT NULL").bind(id).first<any>();
+ if(!order||(!identity.admin&&order.owner!==identity.owner))return fail("ไม่พบรายการ",404);
+ await paymentTables();
+ const receipt=await env.DB.prepare("SELECT verified FROM beka_receipts WHERE order_id=? AND price=?").bind(id,order.price).first();
+ if(receipt)return json({verified:true});
+ const expired=Date.now()>order.created+1800000;
+ if(req.method==="GET")return json({verified:false,expired});
+ if(order.owner!==identity.owner||order.status!==0||expired)return fail("ไม่สามารถตรวจสลิปสำหรับรายการนี้ กรุณาติดต่อร้าน",409);
+ if(req.headers.get("origin")!==new URL(req.url).origin||!req.headers.get("content-type")?.startsWith("multipart/form-data;"))return fail("คำขอไม่ถูกต้อง",403);
+ const size=Number(req.headers.get("content-length"));
+ if(!size||size>4200000)return fail("ใช้รูปขนาดไม่เกิน 4 MB",413);
+ const file=(await req.formData()).get("file");
+ if(!(file instanceof File)||!file.size||file.size>4194304||!["image/jpeg","image/png"].includes(file.type))return fail("กรุณาใช้ไฟล์ JPG หรือ PNG");
+ const lock=await env.DB.prepare("INSERT INTO beka_checks(order_id,attempts,last_try) VALUES(?,1,?) ON CONFLICT(order_id) DO UPDATE SET attempts=attempts+1,last_try=excluded.last_try WHERE attempts<3 AND last_try<excluded.last_try-20000").bind(id,Date.now()).run();
+ if(!lock.meta.changes)return fail("เว้น 20 วินาทีก่อนลองอีกครั้ง ตรวจได้ 3 ครั้งต่อออเดอร์ หากยังไม่ได้ให้ติดต่อร้าน",429);
+ const form=new FormData();
+ form.append("file",file,file.type==="image/png"?"slip.png":"slip.jpg");
+ form.append("payload",JSON.stringify({checkDuplicate:true,checkReceiver:[config.receiver],checkAmount:{type:"eq",amount:order.price.toFixed(2)},checkDate:{type:"gte",date:new Date(order.created).toISOString()}}));
+ try{
+  const response=await fetch(config.origin+"/api/verify-slip/qr-image/info",{method:"POST",headers:{Authorization:"Bearer "+config.secret},body:form,redirect:"error",signal:AbortSignal.timeout(13000)});
+  const result=await response.json() as any;
+  if(!response.ok||String(result.code)!=="200200"||!verifiedSlip(result.data,order.price,order.created,Date.now()))return fail("ยังยืนยันสลิปไม่ได้ กรุณาติดต่อร้านพร้อมเลขออเดอร์ ห้ามโอนซ้ำ",422);
+  const r=await env.DB.prepare("INSERT OR IGNORE INTO beka_receipts(order_id,trans_ref,price,transferred,verified) SELECT id,?,price,?,? FROM orders WHERE id=? AND owner=? AND price=? AND status=0 AND demo=0").bind(result.data.transRef,Date.parse(result.data.dateTime),Date.now(),id,identity.owner,order.price).run();
+  return r.meta.changes?json({verified:true}):fail("สลิปซ้ำหรือสถานะเปลี่ยน กรุณาติดต่อร้าน ห้ามโอนซ้ำ",409);
+ }catch{return fail("ตรวจสอบไม่สำเร็จ กรุณาติดต่อร้าน ห้ามโอนซ้ำ",503)}
+}
+
