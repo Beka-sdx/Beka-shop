@@ -2,7 +2,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { env } from 'cloudflare:workers';
 import postgres from 'postgres';
 
-// Worker sockets belong to a single incoming request. Supavisor pools server connections.
+// Worker sockets belong to a single incoming request. Never retry writes via another pool.
+type ShopEnv = Cloudflare.Env & { HYPERDRIVE?: { readonly connectionString: string } };
 const context = new AsyncLocalStorage<postgres.Sql | postgres.TransactionSql>();
 // Only fixed labels and known driver codes may reach Workers Logs.
 const knownCodes = new Set([
@@ -35,7 +36,8 @@ function configHint(url:string) {
 
 export function database(handler: (req: Request) => Promise<Response>) {
   return async (req: Request) => {
-    const url = env.SUPABASE_DB_URL?.trim();
+    const binding = (env as ShopEnv).HYPERDRIVE;
+    const url = binding ? binding.connectionString : env.SUPABASE_DB_URL?.trim();
     if (!url) {
       console.error('shop.request', {stage:'config',code:'missing_db_url'});
       return unavailable();
@@ -43,13 +45,14 @@ export function database(handler: (req: Request) => Promise<Response>) {
     let sql:postgres.Sql | undefined;
     try {
       sql = postgres(url, {
-        max: 1, prepare: false, fetch_types: false, connect_timeout: 8,
-        ssl: 'verify-full',
+        max: 1, fetch_types: false, connect_timeout: 8,
+        // Hyperdrive manages TLS to the origin. Supavisor transaction mode needs unnamed queries.
+        ...(binding ? { prepare: true } : { prepare: false, ssl: 'verify-full' as const }),
       });
       return await context.run(sql, () => handler(req));
     } catch (error) {
       console.error('shop.request', {
-        stage:sql ? 'request' : 'config', code:failureCode(error), hint:configHint(url)
+        stage:sql ? 'request' : 'config', code:failureCode(error), hint:binding ? 'hyperdrive' : configHint(url)
       });
       return unavailable();
     } finally {
@@ -75,7 +78,8 @@ class Statement {
     let n = 0;
     const text = this.query.replace(/\?/g, () => '$' + ++n);
     if (n !== this.args.length) throw Error('Parameter count mismatch');
-    const rows = await sql.unsafe(text, this.args);
+    // unsafe() defaults to prepare:false even on a prepared client.
+    const rows = await sql.unsafe(text, this.args, {prepare:!!(env as ShopEnv).HYPERDRIVE});
     // int8 and numeric are strings by default. Preserve text IDs including leading zeroes.
     for (const column of rows.columns ?? []) {
       if (column.type !== 20 && column.type !== 1700) continue;

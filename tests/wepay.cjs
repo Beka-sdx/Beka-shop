@@ -4,6 +4,7 @@ const url=new URL(process.env.TEST_DATABASE_URL);
 a.equal(url.hostname,'127.0.0.1');
 const db=postgres(url.href,{max:1,prepare:false});
 url.username='beka_runtime';
+const useHyperdrive=process.env.TEST_HYPERDRIVE==='1';
 const env={SHOP_OWNER:'owner@example.invalid',SHOP_OWNER_ID:'owner',SUPABASE_DB_URL:url.href};
 let requests=[],outcome='2',decline=false,unknown=false,paused=false;
 const catalog=require('../app/wepay-products.json'),details=require('../app/api/wepay/descriptions.json');
@@ -40,7 +41,12 @@ function load(file){
  if(cache[file])return cache[file];
  const src=fs.readFileSync(file+'.ts','utf8'),exp={};cache[file]=exp;
  const js=ts.transpile(src,{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,esModuleInterop:true});
- new Function('exports','require','fetch',js)(exp,key=>key==='postgres'?Object.assign((url,opts)=>postgres(url,{...opts,ssl:false}),postgres):
+ new Function('exports','require','fetch',js)(exp,key=>key==='postgres'?Object.assign((connection,opts)=>{
+  a.equal(connection,url.href);
+  a.equal(opts.prepare,useHyperdrive);
+  a.equal(opts.ssl,useHyperdrive?undefined:'verify-full');
+  return postgres(connection,{...opts,ssl:false});
+ },postgres):
  key.startsWith('node:')?require(key):key==='cloudflare:workers'?{env}:load(path.resolve(path.dirname(file),key)),mock);return exp
 }
 const api=load(path.resolve('app/api/shop/route')),callback=load(path.resolve('app/api/wepay/callback/route')),c=load(path.resolve('app/catalog'));
@@ -64,7 +70,10 @@ async function paidOrder(item){
 (async()=>{
  const results=await db.unsafe(fs.readFileSync('supabase/schema.sql','utf8'));
  url.password=results.find(rows=>rows[0]?.save_once_for_worker)[0].save_once_for_worker;
- env.SUPABASE_DB_URL=url.href;
+ if(useHyperdrive){
+  env.HYPERDRIVE={connectionString:url.href};
+  env.SUPABASE_DB_URL='unused';
+ }else env.SUPABASE_DB_URL=url.href;
  a.equal(c.ref(4,'12345678','1234'),'12345678 1234');a.equal(c.ref(2,'123456789','Asia'),'123456789 AS');
  a.equal(c.ref(2,'123456789','AS'),'');a.equal(c.ref(0,'abcdef',''),'');a.equal(c.ref(1,'000000123',''),'000000123');
  a.equal(c.available(2).some(x=>x.amount===35),false);

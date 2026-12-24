@@ -10,6 +10,11 @@ const managedLinux = readExecutionProfile() === "managed-linux";
 
 export default defineConfig(async () => {
   configureToolEnvironment(process.cwd());
+  // Non-secret ID for Workers Builds. Credentials stay in the Hyperdrive configuration.
+  const hyperdriveId = process.env.BEKA_HYPERDRIVE_ID?.trim();
+  if (hyperdriveId && !/^[0-9a-f]{32}$/i.test(hyperdriveId)) {
+    throw new Error("Invalid BEKA_HYPERDRIVE_ID");
+  }
 
   // Wrangler snapshots its log path while the Cloudflare plugin is imported.
   const { cloudflare } = await import("@cloudflare/vite-plugin");
@@ -43,6 +48,7 @@ export default defineConfig(async () => {
         inspectorPort: false,
         config: {
           main: "./worker/index.ts",
+          ...(hyperdriveId ? { hyperdrive: [{ binding: "HYPERDRIVE", id: hyperdriveId }] } : {}),
           compatibility_flags: ["nodejs_compat"],
         },
       }),
