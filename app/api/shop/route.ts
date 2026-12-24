@@ -18,7 +18,7 @@ async function settings():Promise<Options>{
  const offers:Options['offers']={};
  for(const game of games){
   if(game.id===15)continue; // Secondary reference still needs partner confirmation.
-  const rows=available(game.id).filter(a=>a.amount&&Number.isSafeInteger(a.amount)&&a.amount>0&&a.title.length<=64).map(a=>({...a,price:a.amount!}));
+  const rows=available(game.id).filter(a=>a.amount&&validBaht(a.amount)&&a.amount>0&&a.title.length<=64).map(a=>({...a,price:a.amount!}));
   if(rows.length)offers[game.id]=rows;
  }
  return {...initial,offers};
@@ -76,7 +76,7 @@ export async function POST(req:Request){
   const safe:Options={line,offers:{}};
   for(const k of Object.keys(offers)){
    const list=offers[k];if(!games.some(g=>String(g.id)===k)||!Array.isArray(list)||list.length<1||list.length>250)return fail();
-   if(!list.every(i=>i&&typeof i.title==='string'&&i.title.trim()&&i.title.length<=64&&Number.isInteger(i.price)&&i.price>0&&i.price<=999999))return fail('ระบุชื่อและราคาบาทเต็มให้ครบทุกแพ็กเกจ');
+   if(!list.every(i=>i&&typeof i.title==='string'&&i.title.trim()&&i.title.length<=64&&validBaht(i.price)&&i.price>0&&i.price<=999999))return fail('ระบุชื่อและราคาไม่เกินสองตำแหน่งให้ครบทุกแพ็กเกจ');
    const verified=available(Number(k));
    if(list.some(i=>(!i.amount||Number(k)===15)||!verified.some(a=>a.amount===i.amount&&a.title===i.title)))return fail('รายการไม่ตรงกับรหัสบริการ');
    safe.offers[k]=list.map(i=>({title:i.title.trim(),price:i.price,...(i.amount?{amount:i.amount}:{})}));
@@ -95,7 +95,7 @@ export async function POST(req:Request){
  if(p.action!=='order')return fail();
  if(!signed)return fail('กรุณาเข้าสู่ระบบก่อนสั่งซื้อ',401);
  const c=await settings(),g=games.find(x=>x.id===p.game);
- if(!g||!Number.isInteger(p.index)||!Number.isInteger(p.price)||typeof p.uid!=='string'||typeof p.region!=='string'||!validReference(g,p.uid,p.region))return fail();
+ if(!g||!Number.isInteger(p.index)||!validBaht(p.price)||typeof p.uid!=='string'||typeof p.region!=='string'||!validReference(g,p.uid,p.region))return fail();
 
  const pack=packs(g,c)[p.index];
  if((live(c)&&!c.offers[g.id])||p.demo!==!live(c)||!pack||pack.price!==p.price||pack.title!==p.item)return fail("แพ็กเกจมีการเปลี่ยนแปลง กรุณาโหลดหน้าเว็บใหม่");
@@ -126,9 +126,10 @@ async function paymentTables(){
   env.DB.prepare("CREATE TABLE IF NOT EXISTS beka_checks(order_id TEXT PRIMARY KEY REFERENCES orders(id), attempts INTEGER NOT NULL, last_try INTEGER NOT NULL)")
  ]);
 }
+function validBaht(x:unknown){return typeof x==='number'&&Number.isFinite(x)&&x>0&&x<=999999&&Number(x.toFixed(2))===x}
 function verifiedSlip(data:any,price:number,created:number,now:number){
  const t=Date.parse(data?.dateTime);
- return typeof data?.transRef==="string"&&/^[a-zA-Z0-9._-]{1,128}$/.test(data.transRef)&&Number.isSafeInteger(price)&&price>0&&data.amount===price&&Number.isFinite(t)&&t>=created&&t<=now+60000&&t<=created+1800000;
+ return typeof data?.transRef==="string"&&/^[a-zA-Z0-9._-]{1,128}$/.test(data.transRef)&&validBaht(price)&&price>0&&data.amount===price&&Number.isFinite(t)&&t>=created&&t<=now+60000&&t<=created+1800000;
 }
 async function slipHandler(req:Request,id:string,identity:ReturnType<typeof ident>){
  const config=slipConfig();
