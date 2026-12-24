@@ -258,7 +258,7 @@ type MemberStep='login'|'signup'|'verify';
 function MemberModal({initialStep,staff,onDismiss,onSuccess}:{initialStep:MemberStep,staff:boolean,onDismiss:()=>void,onSuccess:()=>Promise<void>}){
  const dialog=useRef<HTMLDialogElement>(null);
  const [step,setStep]=useState(initialStep),[email,setEmail]=useState('');
- const [message,setMessage]=useState(''),[bad,setBad]=useState(false),[busy,setBusy]=useState(false),[visible,reveal]=useState(false);
+ const [message,setMessage]=useState(''),[bad,setBad]=useState(false),[busy,setBusy]=useState(false),[visible,reveal]=useState(false),[confirmVisible,showConfirm]=useState(false);
  const signing=step==='signup',verify=step==='verify';
  const title=staff?'เข้าสู่ระบบหลังร้าน':verify?'ยืนยันอีเมล':'สมาชิก BEKA SHOP';
  const path=verify?'/verify-email':signing?'/signup':staff?'/login?return_to=/admin':'/login';
@@ -269,7 +269,7 @@ function MemberModal({initialStep,staff,onDismiss,onSuccess}:{initialStep:Member
   return()=>{el.close();document.body.style.overflow=old;previous?.focus({preventScroll:true})};
  },[]);
  useEffect(()=>{const el=dialog.current!;el.scrollTop=0;el.querySelector<HTMLElement>(verify&&email?'input[name=otp]':'h2')?.focus({preventScroll:true})},[step]);
- function change(s:MemberStep){setStep(s);setMessage('');setBad(false);reveal(false)}
+ function change(s:MemberStep){setStep(s);setMessage('');setBad(false);reveal(false);showConfirm(false)}
  function alertUser(s:string){setBad(true);setMessage(s)}
  async function send(e:React.FormEvent<HTMLFormElement>){
   e.preventDefault();if(busy)return;
@@ -296,7 +296,7 @@ function MemberModal({initialStep,staff,onDismiss,onSuccess}:{initialStep:Member
    if(result.signed&&res.ok){await onSuccess();return}
    if(result.step&&result.step!==step&&['login','signup','verify'].includes(result.step))change(result.step);
    if(verify)(form.elements.namedItem('otp') as HTMLInputElement).value='';
-   setMessage(result.message||'กรุณาตรวจสอบข้อมูลแล้วลองใหม่');setBad(!res.ok);
+   setMessage((res.status===503&&signing&&result.message==='ระบบยืนยันตัวตนไม่พร้อม กรุณาติดต่อร้าน'?'ระบบส่งรหัสยืนยันไม่พร้อม กรุณาติดต่อร้านทาง LINE หากมีบัญชีแล้ว ให้เลือกเข้าสู่ระบบ':result.message)||'กรุณาตรวจสอบข้อมูลแล้วลองใหม่');setBad(!res.ok);
   }catch{alertUser('ยังยืนยันผลไม่ได้ กรุณาตรวจอีเมลหรือเข้าสู่ระบบอีกครั้ง')}
   finally{setBusy(false)}
  }
@@ -313,8 +313,8 @@ function MemberModal({initialStep,staff,onDismiss,onSuccess}:{initialStep:Member
     <label htmlFor="ba-email">อีเมล</label><input id="ba-email" name="email" type="email" placeholder="name@example.com" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} readOnly={busy} required maxLength={254}/>
     {verify?<><label htmlFor="ba-code">รหัสยืนยัน 6 หลัก</label><input id="ba-code" name="otp" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" minLength={6} maxLength={6} placeholder="000000" readOnly={busy} required/></>:<>
      <label htmlFor="ba-pass">รหัสผ่าน</label><div className="ba-password"><input id="ba-pass" name="password" type={visible?'text':'password'} autoComplete={signing?'new-password':'current-password'} placeholder={signing?'อย่างน้อย 10 ตัวอักษร':'กรอกรหัสผ่าน'} minLength={signing?10:1} maxLength={128} readOnly={busy} required/>
-     <button type="button" aria-label={visible?'ซ่อนรหัสผ่าน':'แสดงรหัสผ่าน'} aria-pressed={visible} onClick={()=>reveal(!visible)}>{visible?<EyeOff size={19}/>:<Eye size={19}/>}</button></div>
-     {signing&&<><label htmlFor="ba-confirm">ยืนยันรหัสผ่าน</label><input id="ba-confirm" name="confirm" type={visible?'text':'password'} autoComplete="new-password" placeholder="กรอกรหัสผ่านอีกครั้ง" minLength={10} maxLength={128} readOnly={busy} required/></>}
+     <button type="button" aria-controls="ba-pass" aria-label={visible?'ซ่อนรหัสผ่าน':'แสดงรหัสผ่าน'} aria-pressed={visible} onClick={()=>reveal(!visible)}>{visible?<EyeOff size={19}/>:<Eye size={19}/>}</button></div>
+     {signing&&<><label htmlFor="ba-confirm">ยืนยันรหัสผ่าน</label><div className="ba-password"><input id="ba-confirm" name="confirm" type={confirmVisible?'text':'password'} autoComplete="new-password" placeholder="กรอกรหัสผ่านอีกครั้ง" minLength={10} maxLength={128} readOnly={busy} required/><button type="button" aria-controls="ba-confirm" aria-label={confirmVisible?'ซ่อนรหัสผ่านยืนยัน':'แสดงรหัสผ่านยืนยัน'} aria-pressed={confirmVisible} onClick={()=>showConfirm(!confirmVisible)}>{confirmVisible?<EyeOff size={19}/>:<Eye size={19}/>}</button></div></>}
     </>}
     {message&&<p className={bad?'ba-error':'ba-notice'} role={bad?'alert':'status'}>{message}</p>}
     <button className="ba-submit" disabled={busy} name="mode" value={step} type="submit">{busy?'กำลังดำเนินการ…':verify?'ยืนยันการสมัคร':signing?'สมัครและรับรหัสทางอีเมล':staff?'เข้าสู่ระบบแอดมิน':'เข้าสู่ระบบ'}</button>
