@@ -70,7 +70,7 @@ export async function relay(link:Link,fields:Record<string,string>){
  if(fixie){
   const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(body));
   const ticket='fixie-ticket-'+Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('');
-  await db.prepare("DELETE FROM beka.shop_settings WHERE id LIKE 'fixie-ticket-%' AND value < ?").bind(String(Math.floor(Date.now()/1000)-120)).run();
+  // The Edge Function consumes this short-lived ticket atomically. The app has no DELETE privilege.
   await db.prepare('INSERT INTO beka.shop_settings(id,value) VALUES (?,?)').bind(ticket,String(JSON.parse(body).at)).run();
  }else headers['X-Beka-Signature']=await sign(body);
  try{
