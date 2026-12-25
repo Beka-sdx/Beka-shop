@@ -42,6 +42,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
 
  const [slide,S]=useState(0),[tab,T]=useState(0),[cat,C]=useState(''),[q,Q]=useState(''),[fav,F]=useState<number[]>([]);
  const [view,V]=useState<Panel|null>(null),[game,G]=useState(games[0]),[index,I]=useState(-1),[uid,U]=useState(''),[region,R]=useState('');
+ const [slipNotice,setSlipNotice]=useState('');
  const [opt,O]=useState(initial),[admin,A]=useState(false),[ready,Ready]=useState(false),[busy,B]=useState(false),[error,E]=useState(''),[copied,CopyDone]=useState(false);
  const [history,H]=useState<Order[]>([]),[current,D]=useState<Order|null>(null),[staff,Staff]=useState(false),[status,Status]=useState(0),[query,Query]=useState('');
  const [editgame,EditGame]=useState(games[0]),[newLine,L]=useState(''),[rows,Rows]=useState<Offer[]>([]),[saved,Saved]=useState(false);
@@ -251,6 +252,9 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  <button className="btn soft wide" disabled={busy} onClick={manage}>กลับไปจัดการร้าน</button>
  </div>}
  {view==='setup'&&admin&&<>
+ <section className="partner"><div className="row"><b>Slip2Go</b><span className="badge">{salesOpen?'เปิดรับชำระเงิน':'ยังไม่เปิดรับชำระเงิน'}</span></div>
+ <button type="button" className="btn soft wide" disabled={busy} onClick={()=>{setSlipNotice('');run(async()=>{const result=await request('',{action:'slip_info'});setSlipNotice(result.notice||'ยังไม่ได้รับข้อมูลบัญชี')})}}><RefreshCw size={17}/>ตรวจการเชื่อมต่อและโควตา Slip2Go</button>
+ <p role="status">{slipNotice||'ตรวจบัญชี API เท่านั้น ไม่มีการส่งรูปสลิปหรือเติมเกม'}</p></section>
  <section className="partner"><div className="row"><b>wePAY</b><span className="badge">{provider.enabled?'เปิดใช้เครดิตจริง':provider.configured?'ตรวจสอบบัญชีเท่านั้น':'ยังไม่ได้ตั้งค่าบัญชี'}</span></div>
  <button className="btn soft wide" onClick={()=>openLink()}><SlidersHorizontal size={18}/>ตั้งค่า IP wePAY{route.ip?' · '+route.ip:''}</button>
  {provider.configured?<button className="btn soft wide" disabled={busy} onClick={()=>run(async()=>Balance((await request('',{action:'balance'})).balance))}>เช็กเครดิต{balance!==null&&' · '+money(balance)}</button>:<p>ดูรายการสินค้าได้ การเติมจริงต้องตั้งค่าบัญชีที่เซิร์ฟเวอร์และเปิดรับผลจาก wePAY ก่อน</p>}</section>
