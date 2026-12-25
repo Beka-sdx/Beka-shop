@@ -54,6 +54,15 @@ export async function balance(){
  if(v.code!=='00000'||!Number.isFinite(Number(v.available_balance)))throw new ProviderError(String(v.code)+' · '+result(String(v.code)));
  return {balance:Number(v.available_balance)};
 }
+function cleanText(raw:string){
+ return raw.replace(/<s\b[^>]*>[\s\S]*?<\/s>/gi,' ').replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/\s+/g,' ').trim().slice(0,540);
+}
+export function liveTitle(game:number,amount:number,rawText:string){
+ const s=service(game);if(!s||typeof rawText!=='string'||!Number.isFinite(amount)||amount<=0||amount>999999||Number(amount.toFixed(2))!==amount)return '';
+ const known=s.products.find(p=>p.amount===amount);
+ if(known&&descriptions[s.code]?.[String(amount)]===rawText)return known.title;
+ return cleanText(rawText);
+}
 export async function checkSource(game:number){
  const s=service(game);if(!s)throw new ProviderError('เกมนี้ไม่มีรหัสบริการ');
  await limit();
@@ -62,18 +71,18 @@ export async function checkSource(game:number){
  type Product={price:number,description:string,product_availability:boolean};
  type Company={company_id:string,refs_format:{ref1:string},gameservers:{name:string,value:string}[],denomination:Product[]};
  const entries=(await res.json() as {data:{gtopup:Company[]}}).data.gtopup;
- const company=entries.find(c=>c.company_id===s.code);
+ const matched=entries.filter(c=>c.company_id===s.code);const company=matched.length===1?matched[0]:undefined;
  if(!company||company.refs_format.ref1!==s.format||s.servers.some(a=>!company.gameservers.some(b=>a.name===b.name&&a.value===b.value)))throw new ProviderError('ข้อมูลบริการเปลี่ยนไป กรุณาตรวจสอบรหัสและเซิร์ฟเวอร์กับ wePAY');
- const amounts=s.products.filter(d=>d.available&&company.denomination.some(p=>p.product_availability===true&&p.price===d.amount&&descriptions[s.code]?.[String(p.price)]===p.description)).map(d=>d.amount);
- return {amounts};
+ const offers=company.denomination.filter(p=>p.product_availability===true&&company.denomination.filter(q=>q.price===p.price).length===1).map(p=>({amount:p.price,title:liveTitle(game,p.price,p.description)})).filter(p=>!!p.title);
+ return {amounts:offers.map(x=>x.amount),offers};
 }
 export async function submit(id:string,actor:string){
  if(!(await status()).enabled)throw new ProviderError('ปิดการใช้เครดิตจริงอยู่');
  const o=await db.prepare('SELECT * FROM beka.orders WHERE id=?').bind(id).first<Order>();
  if(!o||o.demo!==0||o.status!==0||!o.provider_amount||!o.provider_company)throw new ProviderError('รายการนี้ไม่พร้อมส่ง');
  const s=service(o.game),amount=Number(o.provider_amount),reference=ref(o.game,o.uid,o.region);
- if(!s||!reference||s.code!==o.provider_company||!s.products.some(p=>p.amount===amount&&p.available&&p.title===o.item))throw new ProviderError('รหัสสินค้าไม่ตรงกับรายการ');
- if(!(await checkSource(o.game)).amounts.includes(amount))throw new ProviderError('แพ็กเกจเปลี่ยนแปลงหรือหยุดให้บริการ ยังไม่ส่งคำสั่ง');
+ if(!s||!reference||s.code!==o.provider_company)throw new ProviderError('รหัสสินค้าไม่ตรงกับรายการ');
+ if(!(await checkSource(o.game)).offers.some(x=>x.amount===amount&&x.title===o.item))throw new ProviderError('แพ็กเกจเปลี่ยนแปลงหรือหยุดให้บริการ ยังไม่ส่งคำสั่ง');
  await new Promise(resolve=>setTimeout(resolve,400));await limit();
  const dest='BK'+crypto.randomUUID().replaceAll('-','').slice(0,18);
  // Persist the one-shot claim before contacting the partner. Never resubmit on an ambiguous error.
