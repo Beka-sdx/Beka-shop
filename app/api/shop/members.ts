@@ -11,7 +11,7 @@ export async function ensure(owner:string){
 }
 export async function personal({owner,admin,mail,signed}:Identity){
  if(!signed)return null;
- const member=await db.prepare('SELECT code,nickname,joined,paused FROM beka.members WHERE owner=?').bind(owner).first();
+ const member=await db.prepare('SELECT code,nickname,joined,paused,avatar FROM beka.members WHERE owner=?').bind(owner).first();
  if(!member)return null;
  const players=(await db.prepare('SELECT game,uid,region FROM beka.player_ids WHERE owner=? ORDER BY updated DESC').bind(owner).all()).results;
  return {...member,admin,mail,players}
@@ -29,7 +29,12 @@ export async function memberAction(identity:Identity,p:Record<string,unknown>){
  await ensure(owner);
  if(p.action==='profile'){
   if(typeof p.nickname!=='string'||!p.nickname.trim()||p.nickname.trim().length>32||/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(p.nickname))return fail('กรอกชื่อที่แสดง 1–32 ตัวอักษร');
-  await db.prepare('UPDATE beka.members SET nickname=? WHERE owner=?').bind(p.nickname.trim(),owner).run()
+  if(p.avatar===undefined){
+   await db.prepare('UPDATE beka.members SET nickname=? WHERE owner=?').bind(p.nickname.trim(),owner).run()
+  }else{
+   if(p.avatar!==null&&(typeof p.avatar!=='string'||p.avatar.length>100000||p.avatar.length<100||!/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(p.avatar)))return fail('กรุณาเลือกรูปโปรไฟล์ใหม่');
+   await db.prepare('UPDATE beka.members SET nickname=?,avatar=? WHERE owner=?').bind(p.nickname.trim(),p.avatar,owner).run()
+  }
  }else{
   const game=games.find(g=>g.id===p.game);
   if(!game)return fail('ไม่พบเกม');
