@@ -1,3 +1,4 @@
+import {editMember} from './member-edit';
 import {database,db} from '../database';
 import {ensure,personal,memberAction,dashboard} from './members';
 import {env} from "cloudflare:workers";
@@ -80,6 +81,7 @@ async function handlePOST(req:Request){
  const raw=await req.text();if(raw.length>180000)return fail();
  let p;try{p=JSON.parse(raw)}catch{return fail()}
  if(!p||typeof p!=='object')return fail();
+ if(['member_profile','member_auth','member_email','member_password'].includes(p.action))return editMember(req,identity,p);
  if(p.action==='shop_layout'){
   if(!admin||req.headers.get('origin')!==new URL(req.url).origin)return fail('เฉพาะแอดมิน',403);
   if(!Array.isArray(p.rows)||p.rows.length>500||typeof p.revision!=='string')return fail();

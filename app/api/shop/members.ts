@@ -11,7 +11,7 @@ export async function ensure(owner:string){
 }
 export async function personal({owner,admin,mail,signed}:Identity){
  if(!signed)return null;
- const member=await db.prepare('SELECT code,nickname,joined,paused,avatar FROM beka.members WHERE owner=?').bind(owner).first();
+ const member=await db.prepare("SELECT code,nickname,joined,paused,avatar,(SELECT value::jsonb->>m.code FROM beka.shop_settings WHERE id='member-handles-v1') AS username FROM beka.members m WHERE owner=?").bind(owner).first();
  if(!member)return null;
  const players=(await db.prepare('SELECT game,uid,region FROM beka.player_ids WHERE owner=? ORDER BY updated DESC').bind(owner).all()).results;
  return {...member,admin,mail,players}
@@ -58,16 +58,16 @@ export async function dashboard({owner,admin,signed}:Identity,q:URLSearchParams)
  if(people&&!staff)return denied();
  const where:string[]=[],args:(string|number)[]=[];
  if(people){
-  if(search){where.push("(m.nickname ILIKE ? ESCAPE '!' OR m.code ILIKE ? ESCAPE '!')");args.push(needle(search),needle(search))}
+  if(search){where.push("(m.nickname ILIKE ? ESCAPE '!' OR m.code ILIKE ? ESCAPE '!' OR (h.value::jsonb->>m.code) ILIKE ? ESCAPE '!')");args.push(needle(search),needle(search),needle(search.replace(/^@/,'')))}
   if(filter!==''){
    if(!['0','1'].includes(filter))return fail('ไม่พบสถานะสมาชิก');
    where.push('m.paused=?');args.push(Number(filter))
   }
-  const query=`SELECT m.code,m.nickname,m.joined,m.paused,
+  const query=`SELECT m.code,m.nickname,m.joined,m.paused,h.value::jsonb->>m.code AS username,
    (SELECT count(*) FROM beka.orders WHERE owner=m.owner AND demo=0) AS orders,
    (SELECT max(created) FROM beka.orders WHERE owner=m.owner AND demo=0) AS last_order,
    (SELECT round(coalesce(sum(price),0),2) FROM beka.orders WHERE owner=m.owner AND status=2 AND demo=0) AS spent
-   FROM beka.members m ${where.length?'WHERE '+where.join(' AND '):''} ORDER BY ${q.get('sort')==='spent'?'spent DESC,':q.get('sort')==='recent'?'last_order DESC NULLS LAST,':''}m.joined DESC,m.code LIMIT 16 OFFSET ?`;
+   FROM beka.members m LEFT JOIN beka.shop_settings h ON h.id='member-handles-v1' ${where.length?'WHERE '+where.join(' AND '):''} ORDER BY ${q.get('sort')==='spent'?'spent DESC,':q.get('sort')==='recent'?'last_order DESC NULLS LAST,':''}m.joined DESC,m.code LIMIT 16 OFFSET ?`;
   const members=(await db.prepare(query).bind(...args,offset).all()).results;
   return json({members:members.slice(0,15),more:members.length>15})
  }

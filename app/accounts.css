@@ -40,3 +40,16 @@
 .record{grid-template-columns:40px minmax(0,1fr) minmax(70px,auto);gap:6px 10px;align-items:start}.record .packinfo{grid-column:2/3;font-size:.9rem}.record .sum{grid-area:1/3}.record .pill{grid-column:3;max-width:100px;align-self:center;font-size:.83rem;padding:5px 7px}.record small,.person small{font-size:.82rem}.record img{margin-top:3px}.person{grid-template-columns:1fr auto;gap:10px}.person button{justify-self:start}.person .stop,.person .resume{justify-self:end}.playerline{flex-wrap:wrap;gap:9px}.playerline>div{flex-basis:calc(100% - 66px)}.playerline .btn{padding:0 12px;min-height:39px}.playerline .icon{margin-left:auto}.sections button{font-size:.93rem}.hub .captionnote{font-size:.86rem}}
 @media(max-width:420px){.top .actions{gap:5px}.top .adminlink{font-size:.9rem;gap:4px}.top .adminlink svg{display:none}.top .brand img{width:33px}.record{grid-template-columns:32px minmax(0,1fr) minmax(57px,auto);gap:6px}.box{padding:13px}.metrics>div{padding:12px}.hub .fields{flex-wrap:wrap}.hub .fields label{min-width:118px}}
 @media(max-width:355px){.top .brand{font-size:1rem}.top .brand img{display:none}.welcome img{display:none}.welcome b,.welcome p{max-width:100%}}
+
+.member-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.member-actions .btn{min-height:36px;padding:5px 14px}
+dialog.member-editor{color:var(--ink);background:white;margin:auto;max-width:min(94vw,510px);border-radius:22px;overflow:auto}
+.member-editor .paper{padding:0 22px 22px}
+.member-editor .member-tabs{display:flex;gap:4px;padding:4px;background:#eff5f4;border-radius:13px;margin:16px 0}
+.member-editor .member-tabs button{flex:1;padding:10px 5px;border-radius:10px;font-size:.94rem}
+.member-editor .member-tabs button[aria-pressed=true]{background:white;color:#006c55;box-shadow:0 2px 6px #07322712}
+.member-editor form{display:grid;gap:10px;margin:16px 0}
+.member-editor form+form{padding-top:18px;border-top:1px solid var(--line)}
+.member-editor small{color:#516771}
+.member-editor [role=status]:not(:empty){background:#ebf7f5;padding:12px;border-radius:10px}
+@media(max-width:560px){.member-actions{gap:8px;flex-wrap:wrap}.member-editor .paper{padding:0 14px 18px}}
