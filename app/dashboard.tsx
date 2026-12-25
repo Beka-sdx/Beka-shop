@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useState,useRef} from 'react';
-import {Users,ReceiptText,LayoutDashboard,Settings2,Server,Gamepad2,UserRound,Search,RefreshCw,LogOut,Wallet,Clock3,CheckCircle2,Store,Trash2,Plus,Save,ShieldCheck,PauseCircle,PlayCircle,ChevronLeft,ChevronRight} from 'lucide-react';
+import {Users,ReceiptText,LayoutDashboard,Settings2,Gamepad2,UserRound,Search,RefreshCw,LogOut,Wallet,Clock3,CheckCircle2,Store,Trash2,Plus,Save,ShieldCheck,PauseCircle,PlayCircle,ChevronLeft,ChevronRight} from 'lucide-react';
 import {secondField,games,steps,extra,idHint,validReference,type Order,type Game} from './catalog';
 export type Player={game:number,uid:string,region:string};
 type Member={code:string,nickname:string,joined:number,paused:number,orders:number,spent:number,last_order:number|null};
@@ -9,7 +9,7 @@ type Summary={todaySales:number,todayCount:number,review:number,total:number,sal
 export type Result={summary:Summary,orders:(Order&{nickname?:string,member?:string})[],members:Member[],more:boolean,me:Me};
 type Props={
  me:Me,area:'admin'|'account',request:(path?:string,body?:unknown)=>Promise<Result>,onChange:(me:Me)=>void,
- showOrder:(o:Order)=>void,openShop:()=>void,openRelay:()=>void,select:(g:Game,p:Player)=>void,
+ showOrder:(o:Order)=>void,openShop:()=>void,select:(g:Game,p:Player)=>void,
  catalogTotal?:number,orderableCount?:number,catalogStale?:boolean,active:Game[],revision:number,live:boolean,connected:boolean
 };
 const amount=(n:number)=>'฿'+n.toLocaleString('en-US');
@@ -87,7 +87,7 @@ export function Dashboard(p:Props){
  {choice('home',<LayoutDashboard/>,staff?'ภาพรวม':'บัญชีของฉัน')}
  {choice('orders',<ReceiptText/>,staff?'ออเดอร์':'ประวัติการเติม')}
  {staff?choice('members',<Users/>,'สมาชิก'):choice('players',<Gamepad2/>,'ไอดีเกม')}
- {staff?<><button onClick={p.openShop}><Settings2/>สินค้าและราคา</button><button onClick={p.openRelay}><Server/>ตั้งค่า wePAY</button></>:choice('profile',<UserRound/>,'โปรไฟล์')}
+ {staff?<button onClick={p.openShop}><Settings2/>ตั้งค่าร้าน</button>:choice('profile',<UserRound/>,'โปรไฟล์')}
  </div><div className="sidefoot"><a href="/"><Store/>หน้าร้าน</a>{signout}</div>
  </aside>
  <section className="workspace">
@@ -97,7 +97,7 @@ export function Dashboard(p:Props){
  {home&&<><div className="welcome">
  <div><b>{staff?(p.catalogTotal!=null?'wePAY ทั้งหมด '+p.catalogTotal+' เกม':p.catalogStale?'โหลดเกม wePAY ไม่สำเร็จ':'กำลังโหลดเกม wePAY…'):'สวัสดี '+me.nickname}</b>
  <p>{staff?(!p.connected?'ยังไม่ได้เชื่อมบัญชี wePAY':!p.live?'ร้านยังไม่เปิดรับออเดอร์':p.catalogStale?'ข้อมูลสำรอง · กำลังเชื่อมต่อใหม่':p.orderableCount!=null?'พร้อมรับออเดอร์ '+p.orderableCount+' เกม · ตั้งราคาแล้ว '+p.active.length+' เกม':'กำลังตรวจสอบแพ็กเกจ'):'รหัสสมาชิก '+me.code}</p>
- <div className="shortcuts">{staff?<a className="btn soft" href="/account">บัญชีของฉัน</a>:me.admin&&<a className="btn soft" href="/admin">เข้าหลังร้าน</a>}{staff?<><button onClick={p.openShop}><Settings2/>จัดการราคา</button><button onClick={p.openRelay}><Server/>wePAY</button></>:<><button onClick={()=>move('players')}><Gamepad2/>ไอดีเกม ({me.players.length})</button><button onClick={()=>move('profile')}><UserRound/>โปรไฟล์</button></>}</div></div>
+ <div className="shortcuts">{staff?<a className="btn soft" href="/account">บัญชีของฉัน</a>:me.admin&&<a className="btn soft" href="/admin">เข้าหลังร้าน</a>}{staff?<button onClick={p.openShop}><Settings2/>ตั้งค่าร้าน</button>:<><button onClick={()=>move('players')}><Gamepad2/>ไอดีเกม ({me.players.length})</button><button onClick={()=>move('profile')}><UserRound/>โปรไฟล์</button></>}</div></div>
  <img src={staff?'/slide6.webp':'/slide4.webp'} alt=""/></div>
  <div className="metrics">
  {card(staff?'ยอดขายรวม':'ยอดเติมสำเร็จ',stats?amount(stats.sales):'–',<Wallet/>)}

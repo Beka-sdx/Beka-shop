@@ -137,3 +137,21 @@ dialog.shop-settings{width:min(1200px,94vw);max-width:none;margin:auto;color:#10
  .shop-brand i{padding:9px}
  .shop-menu button{font-size:.92rem}
 }
+
+.product-picker{margin:0 0 14px;font-weight:500}
+.product-picker button{display:flex;width:100%;padding:9px 12px;gap:12px;text-align:left;align-items:center}
+.pick-trigger,.pick-list{border:1px solid #cbdad6;border-radius:12px;margin-top:6px;background:white}
+.pick-trigger[aria-expanded=true]{border-color:var(--sea)}
+.pick-trigger[aria-expanded=true]>svg{transform:rotate(180deg)}
+.pick-list{max-height:min(37dvh,340px);overflow-y:auto;overscroll-behavior:contain;padding:4px}
+.pick-list button{border-radius:8px}
+.pick-list button:hover,.pick-list button:focus{background:#eff9f5}
+.pick-list button:focus-visible{outline:2px solid var(--sea);outline-offset:-2px}
+.pick-list button[aria-selected=true]{background:#d8f6ea}
+.product-picker img,.pick-art{flex:none;width:40px;height:40px;border-radius:10px;object-fit:cover}
+.pick-art{display:grid;place-items:center;color:white;font-size:.8rem}
+.pick-name{flex:1;min-width:0;line-height:1.3}
+.pick-name small{display:block;color:#506478;font-size:.8rem;font-weight:400;margin-top:3px}
+.pick-status{background:#edf2f5;color:#465665;padding:3px 9px;border-radius:12px;font-size:.82rem;max-width:34%}
+.pick-status.selling{background:#d6f8e5;color:#006543}
+@media(max-width:520px){.product-picker button{gap:7px;padding:8px 5px;font-size:.92rem}.pick-status{padding:3px 5px;font-size:.75rem}.product-picker img,.pick-art{width:34px;height:34px}}

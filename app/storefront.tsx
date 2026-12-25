@@ -189,7 +189,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  <main className="wrap gate"><img src="/pup.webp" alt=""/><h1>{me?'เฉพาะเจ้าของร้าน':area==='admin'?'หลังร้าน BEKA SHOP':'สมาชิก BEKA SHOP'}</h1>
  <p>{me?'บัญชีนี้ไม่มีสิทธิ์จัดการร้าน':area==='admin'?'เข้าสู่ระบบด้วยบัญชีเจ้าของร้านเพื่อดูยอดขาย จัดการสมาชิก ออเดอร์ และราคาขาย':'บันทึกไอดีเกม ติดตามสถานะการเติม และดูประวัติการซื้อของคุณได้ทุกเครื่อง'}</p>
  {me?<a className="btn primary" href="/account">บัญชีของฉัน</a>:<div style={{display:'grid',gap:12,width:'min(100%,340px)',margin:'20px auto'}}><a className="btn primary" href="/login" onClick={e=>{e.preventDefault();openMember()}}>{area==='admin'?'เข้าสู่ระบบแอดมิน':'เข้าสู่ระบบด้วยอีเมล'}</a>{area==='account'&&<a className="btn soft" href="/signup" onClick={e=>{e.preventDefault();openMember('signup')}}>สมัครสมาชิกใหม่</a>}<a href="/">กลับหน้าร้าน</a></div>}</main>:
- <Dashboard area={area} me={me} onChange={MeState} request={request} active={list} catalogTotal={catalog?directGames.length:undefined} orderableCount={catalog?readyGames:undefined} catalogStale={feedError} revision={revision} live={isLive&&salesOpen} connected={provider.configured} openShop={manage} openRelay={()=>openLink()} select={pick}
+ <Dashboard area={area} me={me} onChange={MeState} request={request} active={list} catalogTotal={catalog?directGames.length:undefined} orderableCount={catalog?readyGames:undefined} catalogStale={feedError} revision={revision} live={isLive&&salesOpen} connected={provider.configured} openShop={manage} select={pick}
  showOrder={o=>{D(o);Tx('');Staff(area==='admin');go('receipt')}}/>):
  <main className="wrap">
  {!salesOpen&&<p className="note" role="status">ร้านยังไม่เปิดรับออเดอร์ กรุณาอย่าโอนเงิน · ดูเกมและราคาอ้างอิงได้ก่อน</p>}
@@ -324,7 +324,8 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  {catalog&&<p>ตั้งราคาแล้ว {isLive?list.length:0} เกม · พร้อมรับออเดอร์ {salesOpen&&isLive&&!feedError?readyGames:0} เกม · บัตร {salesOpen&&isLive&&!feedError?giftCards.filter(accepts).length:0} แบรนด์</p>}
  <p>{feedError?'ใช้ข้อมูลสำรอง · หยุดรับออเดอร์จนกว่าจะเชื่อมต่อได้':'ซิงก์ราคาและสถานะขายตาม wePAY อัตโนมัติทุกประมาณ 5 นาที · ตรวจซ้ำก่อนรับออเดอร์และส่งเติม'}</p></section>
  <label>ค้นหาเกม wePAY<input type="search" placeholder="ชื่อเกมหรือรหัส wePAY" value={gameQuery} disabled={busy} onChange={e=>queryGames(e.target.value)}/></label>
- {catalog&&<label>เลือกเกมหรือบัตร ({matchesQuery.length} รายการ)<select aria-label="เลือกเกมหรือบัตร" style={{maxWidth:'100%',minWidth:0}} disabled={busy||!matchesQuery.length} value={selectedEntry?.code||''} onChange={e=>changeProduct(allGames.find(g=>g.code===e.target.value))}>{matchesQuery.map(g=><option key={g.code} value={g.code}>{g.name} · {g.code} · {feedError?'ข้อมูลสำรอง':isPaused(g.code)?'ร้านพักขาย':accepts(g)&&isLive&&salesOpen?'พร้อมขาย':!g.items.some(x=>x.active)?'wePAY ปิดขาย':'ดูราคา'}</option>)}</select></label>}
+ {catalog&&<ProductPicker items={matchesQuery} current={selectedEntry} disabled={busy} choose={changeProduct}
+ status={g=>feedError?'ข้อมูลสำรอง':isPaused(g.code)?'ร้านพักขาย':accepts(g)&&isLive&&salesOpen?'พร้อมขาย':!g.items.some(x=>x.active)?'wePAY ปิดขาย':'ดูราคา'}/>}
  {catalog&&!selectedEntry&&<p role="status">ไม่พบเกมที่ค้นหา</p>}
  {selectedEntry&&<section className="partner" style={{minWidth:0,overflowWrap:'anywhere'}}>
  <b>{selectedEntry.name} · {selectedEntry.code}</b>
@@ -619,4 +620,47 @@ function FeedCover({name,id}:{name:string,id:number}){
  const colors=['#006e61','#343982','#89411b','#784786','#125087','#70414e','#115467','#65451a'];
  const monogram=name.split(/[^a-zA-Z0-9]+/).filter(Boolean).slice(0,3).map(x=>x[0]).join('');
  return <div className="wp-art" aria-hidden="true" style={{backgroundColor:colors[id%colors.length]}}><Gamepad2 size={56}/><b>{monogram.length>1?monogram:name.slice(0,3).toUpperCase()}</b><small>{name}</small></div>
+}
+
+type ShopProduct=ReturnType<typeof productCard>;
+function ProductPicker({items,current,disabled,status,choose}:{
+ items:ShopProduct[],current?:ShopProduct,disabled:boolean,status:(g:ShopProduct)=>string,choose:(g:ShopProduct)=>void
+}){
+ const [open,setOpen]=useState(false);
+ const trigger=useRef<HTMLButtonElement>(null);
+ const list=useRef<HTMLDivElement>(null);
+ useEffect(()=>{
+  if(open){
+   const selected=list.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]');
+   selected?.focus({preventScroll:true});
+   selected?.scrollIntoView({block:'nearest'});
+  }
+ },[open]);
+ function close(){setOpen(false);trigger.current?.focus({preventScroll:true})}
+ function row(g:ShopProduct){
+  const state=status(g);
+  return <>
+   {g.original&&g.id>=0&&g.id<16?<img width="40" height="40" alt="" src={'/games/'+g.id+'.webp'}/>:<span className="pick-art" style={{backgroundColor:'hsl('+Math.abs(g.id*47)%360+' 50% 32%)'}}>{isGameCard(g.id)?<CreditCard size={21}/>:g.code.slice(0,3)}</span>}
+   <span className="pick-name">{g.name}<small>{g.code}</small></span>
+   <span className={'pick-status'+(state==='พร้อมขาย'?' selling':'')}>{state}</span>
+  </>
+ }
+ return <div className="product-picker" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setOpen(false)}}
+  onKeyDown={e=>{
+   if(open&&e.key==='Escape'){e.preventDefault();e.stopPropagation();close();return}
+   if(!['ArrowDown','ArrowUp','Home','End'].includes(e.key))return;
+   e.preventDefault();
+   if(!open){setOpen(true);return}
+   const buttons=Array.from(list.current!.querySelectorAll('button'));
+   const i=buttons.findIndex(b=>b===document.activeElement);
+   buttons[e.key==='Home'?0:e.key==='End'?buttons.length-1:Math.max(0,Math.min(buttons.length-1,i+(e.key==='ArrowDown'?1:-1)))]?.focus();
+  }}>
+  เลือกเกมหรือบัตร ({items.length} รายการ)
+  <button type="button" ref={trigger} className="pick-trigger" aria-haspopup="listbox" aria-expanded={open} aria-label={'เลือกเกมหรือบัตร '+(current?.name||'')} disabled={disabled||!current} onClick={()=>setOpen(!open)}>
+   {current?row(current):'ไม่พบรายการ'}<ChevronDown size={18}/>
+  </button>
+  {open&&<div className="pick-list" ref={list} role="listbox" aria-label="เกมและบัตรเงินสด">
+   {items.map(g=><button type="button" role="option" tabIndex={-1} key={g.code} disabled={disabled} aria-selected={current?.code===g.code} onClick={()=>{choose(g);close()}}>{row(g)}</button>)}
+  </div>}
+ </div>
 }
