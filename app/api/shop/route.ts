@@ -190,23 +190,22 @@ function normalizeFeed(input:WCompany[]){
 async function partnerCatalog(){
  const key='gtopup-feed-v1',now=Date.now();
  const read=async()=>{const raw=await db.prepare('SELECT value FROM beka.shop_settings WHERE id=?').bind(key).first<string>('value');return raw?JSON.parse(raw):null};
- const cached=await read();
+ const previous=await read();
+ if(previous&&now-previous.time<300000)return json(previous);
+ const source=await db.prepare("SELECT value FROM beka.shop_settings WHERE id='gtopup-source-v1'").first<string>('value');
+ const stored=source?JSON.parse(source):null;
+ const cached=stored&&(!previous||stored.time>previous.time)?{time:stored.time,entries:normalizeFeed(stored.data.gtopup)}:previous;
  if(cached&&now-cached.time<300000)return json(cached);
- const lock=await db.prepare("INSERT INTO beka.shop_settings AS s(id,value) VALUES ('gtopup-refresh-ms',?) ON CONFLICT(id) DO UPDATE SET value=excluded.value WHERE s.value::bigint < ?").bind(String(now),now-15000).run();
+ const lock=await db.prepare("INSERT INTO beka.shop_settings AS s(id,value) VALUES ('gtopup-refresh-ms',?) ON CONFLICT(id) DO UPDATE SET value=excluded.value WHERE s.value::bigint < ?").bind(String(now),now-20000).run();
  if(lock.meta.changes){
   try{
-   const res=await fetch('https://nubnurdknklcanhuqtqn.supabase.co/functions/v1/beka-game-catalog',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(14000)});
+   const res=await fetch('https://nubnurdknklcanhuqtqn.supabase.co/functions/v1/beka-game-catalog',{redirect:'manual',signal:AbortSignal.timeout(11000)});
    if(!res.ok)throw Error('Unavailable');
    const payload=await res.json() as {time:number,data:{gtopup:WCompany[]}};
-   const entries=normalizeFeed(payload.data.gtopup);
-   const fresh={time:payload.time,entries};
+   const fresh={time:payload.time,entries:normalizeFeed(payload.data.gtopup)};
    await db.prepare('INSERT INTO beka.shop_settings(id,value) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET value=excluded.value').bind(key,JSON.stringify(fresh)).run();
-   return json(fresh);
-  }catch{
-   const source=await db.prepare("SELECT value FROM beka.shop_settings WHERE id='gtopup-source-v1'").first<string>('value');
-   if(source){const stored=JSON.parse(source);return json({time:stored.time,entries:normalizeFeed(stored.data.gtopup),stale:now-stored.time>300000})}
-  }
+   return json({...fresh,stale:now-fresh.time>300000});
+  }catch(e){console.warn('wePAY feed refresh failed',e instanceof Error?e.name:'unknown')}
  }
- const last=cached||await read();
- return last?json({...last,stale:true}):fail('กำลังโหลดข้อมูล wePAY',503);
+ return cached?json({...cached,stale:true}):fail('กำลังโหลดข้อมูล wePAY',503);
 }
