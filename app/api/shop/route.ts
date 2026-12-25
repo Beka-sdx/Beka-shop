@@ -48,6 +48,7 @@ async function handlePOST(req:Request){
  const raw=await req.text();if(raw.length>180000)return fail();
  let p;try{p=JSON.parse(raw)}catch{return fail()}
  if(!p||typeof p!=='object')return fail();
+ if(p.action==='slip_info')return admin?slipInfo():fail('เฉพาะแอดมิน',403);
  if((p.action==='submit'||p.action==='update')&&admin||p.action==='cancel'){
   if(typeof p.id!=='string')return fail();
   if(p.action==='submit'||(p.action==='update'&&p.status!==3)){
@@ -118,14 +119,36 @@ async function handlePOST(req:Request){
 // Payment verification runs on the server. Do not persist uploaded images.
 function slipConfig(){
  const e=env as any;
- const origin=String(e.SLIP2GO_ORIGIN||"").replace(/\/$/,"");
- const receiver={accountType:String(e.SLIP2GO_ACCOUNT_TYPE||""),accountNumber:String(e.SLIP2GO_ACCOUNT_NUMBER||""),accountNameTH:String(e.SLIP2GO_ACCOUNT_NAME_TH||"").trim()};
- const ready=e.BEKA_SALES==="enabled"&&e.SHOP_OWNER_ID&&e.SHOP_OWNER&&e.SUPABASE_URL&&e.SUPABASE_PUBLISHABLE_KEY&&e.WEPAY_LIVE==="enabled"&&e.SLIP2GO_SECRET&&/^https:\/\/[a-z0-9-]+\.slip2go\.com$/.test(origin)&&/^\d{5}$/.test(receiver.accountType)&&/^\d{8,18}$/.test(receiver.accountNumber)&&receiver.accountNameTH.length>=3;
- return {ready,origin,receiver,secret:e.SLIP2GO_SECRET};
+ const origin=String(e.SLIP2GO_ORIGIN||'').trim().replace(/\/+$/,'');
+ const secret=String(e.SLIP2GO_SECRET||'').trim();
+ const receiver={accountType:String(e.SLIP2GO_ACCOUNT_TYPE||'').trim(),accountNumber:String(e.SLIP2GO_ACCOUNT_NUMBER||'').replace(/[\s-]/g,''),accountNameTH:String(e.SLIP2GO_ACCOUNT_NAME_TH||'').trim()};
+ const apiReady=!!secret&&/^https:\/\/[a-z0-9-]+\.slip2go\.com$/.test(origin);
+ const recipientReady=/^\d{5}$/.test(receiver.accountType)&&/^\d{8,18}$/.test(receiver.accountNumber)&&receiver.accountNameTH.length>=3;
+ const ready=!!(apiReady&&recipientReady&&e.BEKA_SALES==='enabled'&&e.SHOP_OWNER_ID&&e.SHOP_OWNER&&e.SUPABASE_URL&&e.SUPABASE_PUBLISHABLE_KEY&&e.WEPAY_LIVE==='enabled');
+ return {ready,origin,receiver,secret,apiReady,recipientReady};
+}
+async function slipInfo(){
+ const c=slipConfig();
+ if(!c.apiReady)return fail('ตรวจสอบ SLIP2GO_ORIGIN และ SLIP2GO_SECRET ใน Cloudflare ใช้ URL หลัก https://…slip2go.com เท่านั้น',409);
+ try{
+  const response=await fetch(c.origin+'/api/account/info',{headers:{Authorization:'Bearer '+c.secret,Accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(10000)});
+  if(response.status===401||response.status===403)return fail('Slip2Go ปฏิเสธการเชื่อมต่อ ตรวจคีย์และสิทธิ์ IP ของร้าน',409);
+  if(!response.ok)return fail('Slip2Go ไม่พร้อมให้บริการ HTTP '+response.status,502);
+  const info=await response.json() as {code:string,data?:{tokenRemaining?:number,estimatedQuotaSlip?:number}};
+  if(String(info.code)!=='200001'||!info.data)return fail('ยังยืนยันบัญชี Slip2Go ไม่ได้ กรุณาตรวจคีย์ของร้าน',409);
+  const quota=info.data.estimatedQuotaSlip,tokens=info.data.tokenRemaining;
+  return json({notice:['เชื่อมต่อบัญชี Slip2Go สำเร็จ',Number.isFinite(quota)?'โควตาประมาณ '+quota+' สลิป':Number.isFinite(tokens)?'เหลือ '+tokens+' โทเคน':'',c.recipientReady?'กรอกข้อมูลผู้รับครบแล้ว (ยังไม่ได้ทดสอบสลิป)':'ข้อมูลผู้รับยังไม่ครบ'].filter(Boolean).join(' · ')});
+ }catch{return fail('ติดต่อ Slip2Go ไม่สำเร็จ กรุณาตรวจ API URL หรือลองใหม่ภายหลัง',502)}
 }
 function validBaht(x:unknown){return typeof x==='number'&&Number.isFinite(x)&&x>0&&x<=999999&&Number(x.toFixed(2))===x}
+// Slip2Go checkDate uses Thai wall time with Z. Accept a Z timestamp in either representation only inside the order window.
+function slipTimestamp(value:unknown,created:number){
+ if(typeof value!=='string')return NaN;
+ const t=Date.parse(value);
+ return value.endsWith('Z')&&t>Number(created)+1800000?t-7*3600000:t;
+}
 function verifiedSlip(data:any,price:number,created:number,now:number){
- const t=Date.parse(data?.dateTime);
+ const t=slipTimestamp(data?.dateTime,created);
  return typeof data?.transRef==="string"&&/^[a-zA-Z0-9._-]{1,128}$/.test(data.transRef)&&validBaht(price)&&price>0&&data.amount===price&&Number.isFinite(t)&&t>=created&&t<=now+60000&&t<=created+1800000;
 }
 async function slipHandler(req:Request,id:string,identity:ReturnType<typeof ident>){
@@ -136,7 +159,7 @@ async function slipHandler(req:Request,id:string,identity:ReturnType<typeof iden
  if(!order||(!identity.admin&&order.owner!==identity.owner))return fail("ไม่พบรายการ",404);
  const receipt=await db.prepare("SELECT verified FROM beka.beka_receipts WHERE order_id=? AND price=?").bind(id,order.price).first();
  if(receipt)return json({verified:true});
- const expired=Date.now()>order.created+1800000;
+ const expired=Date.now()>Number(order.created)+1800000;
  if(req.method==="GET")return json({verified:false,expired});
  if(order.owner!==identity.owner||order.status!==0||expired)return fail("ไม่สามารถตรวจสลิปสำหรับรายการนี้ กรุณาติดต่อร้าน",409);
  if(req.headers.get("origin")!==new URL(req.url).origin||!req.headers.get("content-type")?.startsWith("multipart/form-data;"))return fail("คำขอไม่ถูกต้อง",403);
@@ -148,12 +171,12 @@ async function slipHandler(req:Request,id:string,identity:ReturnType<typeof iden
  if(!lock.meta.changes)return fail("เว้น 20 วินาทีก่อนลองอีกครั้ง ตรวจได้ 3 ครั้งต่อออเดอร์ หากยังไม่ได้ให้ติดต่อร้าน",429);
  const form=new FormData();
  form.append("file",file,file.type==="image/png"?"slip.png":"slip.jpg");
- form.append("payload",JSON.stringify({checkDuplicate:true,checkReceiver:[config.receiver],checkAmount:{type:"eq",amount:order.price.toFixed(2)},checkDate:{type:"gte",date:new Date(order.created).toISOString()}}));
+ form.append("payload",JSON.stringify({checkDuplicate:true,checkReceiver:[config.receiver],checkAmount:{type:"eq",amount:Number(order.price).toFixed(2)},checkDate:{type:"gte",date:new Date(Number(order.created)+7*3600000).toISOString()}}));
  try{
   const response=await fetch(config.origin+"/api/verify-slip/qr-image/info",{method:"POST",headers:{Authorization:"Bearer "+config.secret},body:form,redirect:"manual",signal:AbortSignal.timeout(13000)});
   const result=await response.json() as any;
-  if(!response.ok||String(result.code)!=="200200"||!verifiedSlip(result.data,order.price,order.created,Date.now()))return fail("ยังยืนยันสลิปไม่ได้ กรุณาติดต่อร้านพร้อมเลขออเดอร์ ห้ามโอนซ้ำ",422);
-  const r=await db.locked(id,db.prepare("INSERT INTO beka.beka_receipts(order_id,trans_ref,price,transferred,verified) SELECT id,?,price,?,? FROM beka.orders WHERE id=? AND owner=? AND price=? AND status=0 AND demo=0 ON CONFLICT DO NOTHING").bind(result.data.transRef,Date.parse(result.data.dateTime),Date.now(),id,identity.owner,order.price));
+  if(Date.now()>Number(order.created)+1800000||!response.ok||String(result.code)!=="200200"||!verifiedSlip(result.data,Number(order.price),Number(order.created),Date.now()))return fail("ยังยืนยันสลิปไม่ได้ กรุณาติดต่อร้านพร้อมเลขออเดอร์ ห้ามโอนซ้ำ",422);
+  const r=await db.locked(id,db.prepare("INSERT INTO beka.beka_receipts(order_id,trans_ref,price,transferred,verified) SELECT id,?,price,?,? FROM beka.orders WHERE id=? AND owner=? AND price=? AND status=0 AND demo=0 ON CONFLICT DO NOTHING").bind(result.data.transRef,slipTimestamp(result.data.dateTime,Number(order.created)),Date.now(),id,identity.owner,order.price));
   if(!r.meta.changes)return fail("สลิปซ้ำหรือสถานะเปลี่ยน กรุณาติดต่อร้าน ห้ามโอนซ้ำ",409);
   try{await submit(id,'auto-slip2go')}catch{return json({verified:true,review:true})}
   const job=await db.prepare("SELECT state FROM beka.wepay_jobs WHERE order_id=?").bind(id).first<{state:string}>();
