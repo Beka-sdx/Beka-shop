@@ -177,7 +177,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  <div className="actions">
  {area==='shop'?histButton:<a className="shoplink" href="/"><Store size={19}/>หน้าร้าน</a>}
  {admin&&area!=='admin'&&<a className="adminlink" href="/admin" aria-label="เข้าหลังบ้าน" title="เข้าหลังบ้าน"><LayoutDashboard size={19}/><span>เข้าหลังบ้าน</span></a>}
- {area!=='account'&&<a className="accountlink" aria-label={me?'บัญชีของฉัน · '+(admin?'Admin':'User'):'เข้าสู่ระบบ'} href="/account" aria-haspopup={!me?'dialog':undefined} onClick={e=>{if(!me){e.preventDefault();openMember()}}}><UserRound size={19}/><span>{me?'บัญชีของฉัน':'เข้าสู่ระบบ / สมัคร'}</span>{me&&<small className="roleLabel">{admin?'Admin':'User'}</small>}</a>}
+ {area!=='account'&&<a className="accountlink" aria-label={me?me.nickname+' · บัญชีของฉัน · '+(admin?'Admin':'User'):'เข้าสู่ระบบ'} href="/account" aria-haspopup={!me?'dialog':undefined} onClick={e=>{if(!me){e.preventDefault();openMember()}}}>{me?<><img src={me.avatar||'/pup.webp'} alt="" style={{width:30,height:30,borderRadius:'50%',objectFit:'cover',background:'#fff',flexShrink:0}}/><span className="profileName" title={me.nickname}>{me.nickname}</span></>:<><UserRound size={19}/><span>เข้าสู่ระบบ / สมัคร</span></>}{me&&<small className="roleLabel">{admin?'Admin':'User'}</small>}</a>}
  {!admin&&area==='shop'&&contact}<button aria-label="เมนู" className="icon hamburger" onClick={()=>go('menu')}><Menu/></button></div></div></header>
  {area!=='shop'?(!ready?<main className="wrap gate">{error?<><p role="alert">{error}</p><button className="btn soft" onClick={setup}>ลองใหม่</button></>:<p>กำลังโหลดบัญชี…</p>}</main>:!me||area==='admin'&&!admin?
  <main className="wrap gate"><img src="/pup.webp" alt=""/><h1>{me?'เฉพาะเจ้าของร้าน':area==='admin'?'หลังร้าน BEKA SHOP':'สมาชิก BEKA SHOP'}</h1>
@@ -209,7 +209,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  </main>}
  <footer><div className="wrap bottom"><b>© BEKA SHOP</b><a href="/account" onClick={e=>{if(!me){e.preventDefault();openMember()}}}>บัญชีของฉัน</a>{admin&&<a href="/admin">หลังบ้าน</a>}<button onClick={()=>go('guide')}>วิธีเติมเกม</button><button onClick={()=>go('help')}>คำถามที่พบบ่อย</button>{admin&&<><button onClick={()=>openLink()}>ตั้งค่า IP wePAY</button><button onClick={manage}><Store size={18}/>จัดการร้าน</button><button onClick={()=>orders(true)}>จัดการออเดอร์</button></>}</div></footer>
  {view&&<Dialog key={view} title={titles[view]} close={()=>!busy&&go(null)}>
- {view==='menu'&&<div className="menu"><a className="menuitem" href="/account" onClick={e=>{if(!me){e.preventDefault();openMember()}}}><UserRound/>{me?'บัญชีของฉัน':'เข้าสู่ระบบ'}</a>{admin&&<a className="menuitem" href="/admin"><LayoutDashboard/>เข้าหลังบ้าน</a>}{histButton}<button onClick={()=>go('guide')}><BookOpen/>วิธีเติมเกม</button><button onClick={()=>go('help')}><HelpCircle/>คำถามที่พบบ่อย</button>{admin&&<><button onClick={()=>openLink()}><SlidersHorizontal/>ตั้งค่า IP wePAY</button><button onClick={manage}><Store/>จัดการร้าน</button></>}{contact}</div>}
+ {view==='menu'&&<div className="menu"><a className="menuitem" href="/account" onClick={e=>{if(!me){e.preventDefault();openMember()}}}>{me?<><img src={me.avatar||'/pup.webp'} alt="" style={{width:30,height:30,borderRadius:'50%',objectFit:'cover',background:'#fff',flexShrink:0}}/><b style={{overflowWrap:'anywhere'}}>{me.nickname}</b></>:<><UserRound/>เข้าสู่ระบบ</>}</a>{admin&&<a className="menuitem" href="/admin"><LayoutDashboard/>เข้าหลังบ้าน</a>}{histButton}<button onClick={()=>go('guide')}><BookOpen/>วิธีเติมเกม</button><button onClick={()=>go('help')}><HelpCircle/>คำถามที่พบบ่อย</button>{admin&&<><button onClick={()=>openLink()}><SlidersHorizontal/>ตั้งค่า IP wePAY</button><button onClick={manage}><Store/>จัดการร้าน</button></>}{contact}</div>}
  {view==='guide'&&<><ol>{['เลือกเกมที่ต้องการเติม','กรอกไอดีผู้เล่นและเลือกเซิร์ฟเวอร์ให้ถูกต้อง','เลือกแพ็กเกจ ตรวจสอบข้อมูล แล้วบันทึกรายการ','โอนตามยอดในหน้าชำระเงิน ตรวจชื่อผู้รับก่อนยืนยัน','แนบสลิปในรายการเดิมภายใน 30 นาที เมื่อตรวจผ่าน ระบบจะส่งเติมอัตโนมัติ','เช็กสถานะได้ที่ “รายการของฉัน”'].map(x=><li key={x}>{x}</li>)}</ol><button className="btn primary wide" onClick={browse}>เลือกเกมเลย</button></>}
  {view==='help'&&<>{questions.map(([a,b])=><details key={a}><summary>{a}</summary><p>{b}</p></details>)}<div className="row"><Headphones/>แจ้งปัญหา{contact}</div></>}
  {view==='catalog'&&(chosen?<>
@@ -521,6 +521,11 @@ header.shopNav{position:sticky;top:0;z-index:30;background:#fff}
 @media(max-width:1100px){.shopNav .actions .adminlink span{display:none}.shopNav .actions .adminlink{width:40px;padding:0}}
 @media(max-width:650px){.shopNav .actions .roleLabel{display:none}.shopNav .actions:has(.adminlink) .history{display:none}.shopNav .actions{gap:6px}.shopNav .top{gap:5px}.shopNav .actions .adminlink{width:35px;min-height:36px}}
 @media(max-width:420px){.shopNav .top:has(.adminlink) .brand span{display:none}}
+header.shopNav .top .actions .accountlink:has(.profileName){width:auto;gap:6px;padding:6px 10px}
+header.shopNav .top .actions .accountlink .profileName{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;max-width:clamp(70px,9vw,145px)}
+@media(min-width:1051px) and (max-width:1280px){header.shopNav .top:has(.profileName) nav{display:none}header.shopNav .top:has(.profileName) .hamburger{display:inline-flex}}
+@media(max-width:700px){header.shopNav .top .actions .accountlink:has(.profileName){padding:4px 7px}header.shopNav .top .actions .accountlink .profileName{max-width:19vw}}
+@media(max-width:500px){header.shopNav .top:has(.profileName) .brand span{display:none}}
 `;
 
 type PriceRow={title:string,amount:number,active:boolean,reviewed:boolean};
