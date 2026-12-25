@@ -43,7 +43,7 @@ export async function editMember(req:Request,identity:{owner:string,admin:boolea
   changes.password=p.password;
  }else if(p.action!=='member_auth')return fail('คำขอไม่ถูกต้อง');
  const call=(method:'GET'|'PUT')=>fetch(host+'/auth/v1/admin/users/'+id,{
-  method,headers:{apikey:secret,'Content-Type':'application/json'},redirect:'error',cache:'no-store',
+  method,headers:{apikey:secret,'Content-Type':'application/json'},redirect:'manual',
   signal:AbortSignal.timeout(12000),body:method==='PUT'?JSON.stringify(changes):undefined
  });
  try{
@@ -58,5 +58,11 @@ export async function editMember(req:Request,identity:{owner:string,admin:boolea
   const saved=await updated.json() as {id:string,email?:string};
   if(saved.id!==id||(changes.email&&saved.email?.toLowerCase()!==changes.email))return fail('ยังยืนยันผลไม่ได้ กรุณาเปิดหน้าต่างใหม่',502);
   return reply({memberEmail:saved.email});
- }catch{return fail('ตรวจสอบผลกับ Supabase ไม่ได้ กรุณาเปิดหน้าต่างใหม่',503)}
+ }catch(error){
+  if(p.action!=='member_auth')return fail('ยังยืนยันผลการเปลี่ยนแปลงไม่ได้ กรุณาเปิดหน้าต่างใหม่',503);
+  const reason=error instanceof Error?error.name:'';
+  if(reason==='TimeoutError')return fail('Supabase ตอบกลับช้า กรุณาลองอีกครั้ง',504);
+  if(reason==='SyntaxError')return fail('ข้อมูลตอบกลับจาก Supabase ไม่ใช่ JSON',502);
+  return fail('เชื่อมต่อ Supabase Auth ไม่สำเร็จ กรุณาตรวจสอบการตั้งค่า Worker',503);
+ }
 }
