@@ -10,7 +10,7 @@ export type Result={summary:Summary,orders:(Order&{nickname?:string,member?:stri
 type Props={
  me:Me,area:'admin'|'account',request:(path?:string,body?:unknown)=>Promise<Result>,onChange:(me:Me)=>void,
  showOrder:(o:Order)=>void,openShop:()=>void,openRelay:()=>void,select:(g:Game,p:Player)=>void,
- active:Game[],revision:number,live:boolean,connected:boolean
+ catalogTotal?:number,orderableCount?:number,catalogStale?:boolean,active:Game[],revision:number,live:boolean,connected:boolean
 };
 const amount=(n:number)=>'฿'+n.toLocaleString('en-US');
 const date=(t:number,clock=false)=>new Date(t).toLocaleString('th-TH',{dateStyle:'medium',timeStyle:clock?'short':undefined,timeZone:'Asia/Bangkok'});
@@ -72,8 +72,8 @@ export function Dashboard(p:Props){
  {(orders||people||home)?<button className="icon" onClick={reload} disabled={loading} aria-label="รีเฟรชข้อมูล"><RefreshCw size={19}/></button>:<a className="btn soft" href="/">เลือกรายการเติม</a>}</div>
  {!staff&&!!me.paused&&<p className="error">บัญชีนี้ถูกพักการสั่งซื้อชั่วคราว ติดต่อร้านทาง LINE หากต้องการความช่วยเหลือ</p>}
  {home&&<><div className="welcome">
- <div><b>{staff?(p.live?'เปิดขาย '+p.active.length+' เกม':'ร้านยังไม่เปิดรับออเดอร์'):'สวัสดี '+me.nickname}</b>
- <p>{staff?(p.connected?'ตั้งค่าการเชื่อมต่อ wePAY แล้ว':'ยังไม่ได้เชื่อมบัญชี wePAY'):'รหัสสมาชิก '+me.code}</p>
+ <div><b>{staff?(p.catalogTotal!=null?'wePAY ทั้งหมด '+p.catalogTotal+' เกม':p.catalogStale?'โหลดเกม wePAY ไม่สำเร็จ':'กำลังโหลดเกม wePAY…'):'สวัสดี '+me.nickname}</b>
+ <p>{staff?(!p.connected?'ยังไม่ได้เชื่อมบัญชี wePAY':!p.live?'ร้านยังไม่เปิดรับออเดอร์':p.catalogStale?'ข้อมูลสำรอง · กำลังเชื่อมต่อใหม่':p.orderableCount!=null?'พร้อมรับออเดอร์ '+p.orderableCount+' เกม · ตั้งราคาแล้ว '+p.active.length+' เกม':'กำลังตรวจสอบแพ็กเกจ'):'รหัสสมาชิก '+me.code}</p>
  <div className="shortcuts">{staff?<a className="btn soft" href="/account">บัญชีของฉัน</a>:me.admin&&<a className="btn soft" href="/admin">เข้าหลังร้าน</a>}{staff?<><button onClick={p.openShop}><Settings2/>จัดการราคา</button><button onClick={p.openRelay}><Server/>wePAY</button></>:<><button onClick={()=>move('players')}><Gamepad2/>ไอดีเกม ({me.players.length})</button><button onClick={()=>move('profile')}><UserRound/>โปรไฟล์</button></>}</div></div>
  <img src={staff?'/slide6.webp':'/slide4.webp'} alt=""/></div>
  <div className="metrics">
