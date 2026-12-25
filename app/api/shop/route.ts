@@ -236,7 +236,7 @@ async function handlePOST(req:Request){
   const rawPrices=await db.prepare("SELECT value FROM beka.shop_settings WHERE id='roblox-prices-v1'").first<string>('value');
   const rows:{amount:number,price:number}[]=rawPrices?JSON.parse(rawPrices):[];
   const pack=rows.find(x=>x.amount===p.amount&&x.price===p.price);
-  if(!pack)return fail('แพ็กเกจหรือราคาเปลี่ยนแล้ว กรุณาโหลดหน้าใหม่',409);
+  if(!rawPrices||!pack)return fail('แพ็กเกจหรือราคาเปลี่ยนแล้ว กรุณาโหลดหน้าใหม่',409);
   await ensure(owner);
   const id='BK-'+crypto.randomUUID().replaceAll('-','').slice(0,12).toUpperCase();
   const order={id,created,game:robloxUsernameId,uid,region:'',item:pack.amount.toLocaleString('en-US')+' Robux',price:pack.price,status:0,demo:0};
