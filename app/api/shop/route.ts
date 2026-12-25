@@ -27,6 +27,7 @@ async function settings():Promise<Options>{
 export const GET = database(handleGET);
 async function handleGET(req:Request){
  const identity=ident(req),{owner,admin}=identity;const query=new URL(req.url).searchParams;
+ if(query.get('catalog')==='wepay')return partnerCatalog();
  if(query.has('slip'))return slipHandler(req,query.get('slip')||'',identity);
  if(query.has('area'))return dashboard(identity,query);
  if(query.has('history')){
@@ -158,4 +159,50 @@ async function slipHandler(req:Request,id:string,identity:ReturnType<typeof iden
   const job=await db.prepare("SELECT state FROM beka.wepay_jobs WHERE order_id=?").bind(id).first<{state:string}>();
   return json({verified:true,review:!job||job.state==='review'});
  }catch{return fail("ตรวจสอบไม่สำเร็จ กรุณาติดต่อร้าน ห้ามโอนซ้ำ",503)}
+}
+
+import reviewedDescriptions from '../wepay/descriptions.json';
+type WCompany={company_id:string,company_name:string,denomination:{description:string|null,product_availability:boolean,price:number}[],gameservers?:{name:string,value:string}[],refs_format?:{ref1?:string}};
+function cleanText(raw:string){
+ return raw.replace(/<s\b[^>]*>[\s\S]*?<\/s>/gi,' ').replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/\s+/g,' ').trim().slice(0,540);
+}
+function normalizeFeed(input:WCompany[]){
+ const seen=new Set<string>();
+ const descriptions:Record<string,Record<string,string>>=reviewedDescriptions;
+ if(!Array.isArray(input)||!input.length)throw Error('Missing gtopup');
+ return input.map(c=>{
+  const code=c.company_id;
+  if(!/^[A-Za-z0-9_-]{1,48}$/.test(code)||seen.has(code)||!c.company_name||!Array.isArray(c.denomination))throw Error('Invalid company');
+  seen.add(code);
+  const g=games.find(g=>service(g.id)?.code===code),sku=g&&service(g.id);
+  const servers=c.gameservers||[];
+  const matches=sku&&sku.format===c.refs_format?.ref1&&sku.servers.every(x=>servers.some(y=>x.name===y.name&&x.value===y.value));
+  const items=c.denomination.map(d=>{
+   const amount=Number(d.price);
+   if(!Number.isFinite(amount)||amount<0)throw Error('Invalid amount');
+   const active=d.product_availability===true&&amount>0;
+   const reviewed=!!matches&&active&&!!d.description&&descriptions[code]?.[String(amount)]===d.description;
+   return {amount,title:cleanText(d.description||''),active,reviewed};
+  }).sort((a,b)=>Number(b.active)-Number(a.active)||a.amount-b.amount);
+  return {code,name:cleanText(c.company_name),items,servers:servers.map(x=>cleanText(x.name))};
+ });
+}
+async function partnerCatalog(){
+ const key='gtopup-feed-v1',now=Date.now();
+ const read=async()=>{const raw=await db.prepare('SELECT value FROM beka.shop_settings WHERE id=?').bind(key).first<string>('value');return raw?JSON.parse(raw):null};
+ const cached=await read();
+ if(cached&&now-cached.time<300000)return json(cached);
+ const lock=await db.prepare("INSERT INTO beka.shop_settings AS s(id,value) VALUES ('gtopup-refresh-ms',?) ON CONFLICT(id) DO UPDATE SET value=excluded.value WHERE s.value::bigint < ?").bind(String(now),now-15000).run();
+ if(lock.meta.changes){
+  try{
+   const res=await fetch('https://www.wepay.in.th/comp_export.php?json',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(9500)});
+   if(!res.ok)throw Error('Unavailable');
+   const entries=normalizeFeed((await res.json() as {data:{gtopup:WCompany[]}}).data.gtopup);
+   const fresh={time:now,entries};
+   await db.prepare('INSERT INTO beka.shop_settings(id,value) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET value=excluded.value').bind(key,JSON.stringify(fresh)).run();
+   return json(fresh);
+  }catch{ /* Return the previous complete catalog and mark it as stale. */ }
+ }
+ const last=cached||await read();
+ return last?json({...last,stale:true}):fail('กำลังโหลดข้อมูล wePAY',503);
 }
