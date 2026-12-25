@@ -42,7 +42,8 @@ async function handleGET(req:Request){
  const identity=ident(req),{owner,admin}=identity;const query=new URL(req.url).searchParams;
  if(query.has('gameIcons')){
   const {results}=await db.prepare("SELECT id,left(value,36) AS version FROM beka.shop_settings WHERE id LIKE 'icon-v1-%'").all();
-  return json({icons:Object.fromEntries(results.map(row=>[String(row.id).slice(8),row.version]))});
+  const prices=await db.prepare("SELECT value FROM beka.shop_settings WHERE id='roblox-prices-v1'").first<string>('value');
+  return json({roblox:prices?JSON.parse(prices):[],icons:Object.fromEntries(results.map(row=>[String(row.id).slice(8),row.version]))});
  }
  if(query.has('gameIcon')){
   const code=query.get('gameIcon')!;
@@ -78,6 +79,19 @@ async function handlePOST(req:Request){
  const raw=await req.text();if(raw.length>180000)return fail();
  let p;try{p=JSON.parse(raw)}catch{return fail()}
  if(!p||typeof p!=='object')return fail();
+ if(p.action==='roblox_prices'){
+  if(!admin||req.headers.get('origin')!==new URL(req.url).origin)return fail('เฉพาะแอดมิน',403);
+  if(!Array.isArray(p.packages)||p.packages.length>100)return fail('บันทึกได้ไม่เกิน 100 แพ็กเกจ');
+  const packages:{amount:number,price:number}[]=[];
+  for(const row of p.packages){
+   if(!row||!Number.isSafeInteger(row.amount)||row.amount<1||row.amount>99999999||!validBaht(row.price))return fail('ตรวจจำนวน Robux และราคา');
+   if(packages.some(x=>x.amount===row.amount))return fail('จำนวน Robux ซ้ำกัน');
+   packages.push({amount:row.amount,price:row.price});
+  }
+  packages.sort((a,b)=>a.amount-b.amount);
+  await db.prepare("INSERT INTO beka.shop_settings(id,value) VALUES ('roblox-prices-v1',?) ON CONFLICT(id) DO UPDATE SET value=excluded.value").bind(JSON.stringify(packages)).run();
+  return json({roblox:packages});
+ }
  if(p.action==='game_icon'){
   if(!admin||req.headers.get('origin')!==new URL(req.url).origin)return fail('เฉพาะแอดมิน',403);
   const {code,image}=p;

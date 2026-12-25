@@ -165,3 +165,7 @@ dialog.shop-settings{width:min(1200px,94vw);max-width:none;margin:auto;color:#10
 .roblox-quote .quote-check input[type=checkbox]{width:18px;height:18px;vertical-align:middle;accent-color:var(--sea);margin:0 6px 0 0}
 .roblox-quote small{color:var(--muted)}
 .roblox-quote [role=alert]{color:#aa2525}
+.tabs button img{width:22px;height:22px;border-radius:5px}
+.roblox-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 36px;gap:10px;align-items:end;margin-top:12px}
+.roblox-row button{height:46px;margin-bottom:10px;color:#ae2435}
+.shop-body .partner .btn.primary{background:#007458;color:white}
