@@ -134,7 +134,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  function saveSettings(remove=false){run(async()=>{const offers={...opt.offers};if(remove)delete offers[editgame.id];else offers[editgame.id]=rows;
   const v=await request('',{action:'settings',options:{line:newLine.trim()||initial.line,offers}});O(v.options);editor(editgame,v.options);Saved(true);T(0);Q('');C('')})}
  async function copy(o:Order){try{await navigator.clipboard.writeText(message(o));CopyDone(true)}catch{E('แตะค้างที่รายละเอียดเพื่อคัดลอก')}}
- const contact=<a className="line btn" target="_blank" rel="noopener" href={link(opt.line)}><MessageCircle fill="currentColor" size={19}/> LINE ช่วยเหลือ / ข่าวสาร</a>;
+ const contact=<a className="line btn" aria-label="LINE ช่วยเหลือ / ข่าวสาร" target="_blank" rel="noopener" href={link(opt.line)}><MessageCircle fill="currentColor" size={19}/><span>LINE<span className="lineDetail"> ช่วยเหลือ / ข่าวสาร</span></span></a>;
  const histButton=<button className="history" onClick={()=>orders()}><ReceiptText size={20}/>รายการของฉัน</button>;
  async function processJob(o:Order,action:'lookup'|'submit'){
   await run(async()=>{await request('',{action,id:o.id,tx,paid,confirm:o.id});
@@ -477,6 +477,23 @@ const navigationStyles=`
 .wp-info{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;font-size:14px;color:#466660;margin:0 0 14px}.wp-info strong{color:#006a51}.wp-list{display:grid;gap:9px;margin:14px 0}.wp-pack{border:1px solid #dce9e5;border-radius:13px;display:flex;align-items:center;gap:12px;justify-content:space-between;padding:12px 14px;background:white;text-align:left;color:inherit;line-height:1.45;overflow-wrap:anywhere}.wp-pack strong{white-space:nowrap;color:#007253}.wp-pack small{display:block;color:#7e4827}.wp-pack[disabled]{background:#f6f8f7;color:#566c68;cursor:default;opacity:1}.wp-pack[aria-pressed=true]{border-color:#008562;background:#effbf6}.wp-pack[disabled] strong{color:#61726f}.wp-pack:not([disabled]):hover{border-color:#008562}.wp-head{display:flex;align-items:center;gap:14px}.wp-head .wp-art,.wp-head img{width:78px;flex:none;border-radius:16px}.wp-head .wp-art small{display:none}.wp-head .wp-art b{font-size:22px}.wp-head h3{margin:0}.wp-head small{color:#47665c}.grid .caption>b{white-space:normal;overflow-wrap:anywhere;line-height:1.3;display:block}
 
 html{scroll-padding-top:90px}
+
+/* Keep Thai labels on one line and reserve space for the signed-out actions. */
+header.shopNav .top :is(nav a,nav button,.actions>a,.actions>button){white-space:nowrap;flex-shrink:0}
+header.shopNav .top :is(nav,.actions,.brand){flex-shrink:0}
+header.shopNav .top .actions svg{flex-shrink:0}
+@media(min-width:1051px){
+ header.shopNav .top{gap:clamp(16px,calc(15vw - 149px),44px)}
+ header.shopNav .top nav{gap:clamp(16px,calc(8vw - 68px),32px)}
+ header.shopNav .top .actions{gap:clamp(10px,calc(5vw - 43px),20px);margin-left:auto}
+ header.shopNav .top .actions .line{padding-inline:14px}
+}
+@media(max-width:1200px){header.shopNav .actions .line .lineDetail{display:none}}
+@media(max-width:1050px){header.shopNav .top nav{display:none}header.shopNav .actions .hamburger{display:inline-flex}header.shopNav .actions{margin-left:auto}}
+@media(max-width:850px){header.shopNav .actions .line{display:none}}
+@media(max-width:700px){header.shopNav .actions .history{display:none}header.shopNav .actions .accountlink span{display:none}header.shopNav .actions .accountlink{padding:0;width:38px;min-height:38px;justify-content:center}header.shopNav .actions .roleLabel{display:none}}
+@media(max-width:380px){header.shopNav .top .brand span{display:none}}
+@media(min-width:501px) and (max-width:700px){header.shopNav .actions .accountlink[aria-haspopup] span{display:inline}header.shopNav .actions .accountlink[aria-haspopup]{width:auto;padding-inline:10px}}
 header.shopNav{position:sticky;top:0;z-index:30;background:#fff}
 .shopNav .roleLabel{font:700 11px/18px system-ui;border-radius:6px;background:#006d54;color:white;padding:1px 6px}
 .shopNav .actions .adminlink{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;background:#00785d;color:white;border-radius:12px;min-height:42px;padding:0 13px}
