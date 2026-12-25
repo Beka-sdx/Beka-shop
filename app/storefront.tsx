@@ -189,10 +189,10 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  <div className="filters"><label className="search"><Search/><input type="search" value={q} placeholder="ค้นหาเกม..." aria-label="ค้นหาเกม" onChange={e=>Q(e.target.value)}/></label>
  <label className={'filter '+(cat?'filterOn':'')}><SlidersHorizontal/><span>{cat||'ประเภทเกม'}</span><ChevronDown size={16}/><select aria-label="ประเภทเกม" value={cat} onChange={e=>C(e.target.value)}><option value="">ทุกประเภท</option>{groups.filter(t=>allGames.some(g=>g.category===t)).map(t=><option key={t}>{t}</option>)}</select></label></div></div>
  {!ready&&error&&<p className="error">{error} <button onClick={setup}>ลองใหม่</button></p>}
- <div className="wp-info" role="status"><strong>{catalog?'wePAY · '+allGames.length+' เกม'+(visible.length!==allGames.length?' · พบ '+visible.length+' เกม':''):feedError?'เชื่อมต่อ wePAY ไม่สำเร็จ กำลังลองใหม่':'กำลังโหลดเกมจาก wePAY…'}</strong>{catalog&&<span>{feedError?'ข้อมูลสำรอง · ':'อัปเดต '}{new Date(catalog.time).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} น.</span>}</div>
+ <div className="wp-info" role="status"><strong>{catalog?'ทั้งหมด '+allGames.length+' เกม'+(visible.length!==allGames.length?' · พบ '+visible.length+' เกม':''):feedError?'โหลดเกมไม่สำเร็จ กำลังลองใหม่':'กำลังโหลดเกม…'}</strong>{catalog&&<span>{feedError?'ข้อมูลสำรอง · ':'อัปเดต '}{new Date(catalog.time).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} น.</span>}</div>
  <div className="grid">{visible.map((g,i)=><article key={g.id}>
  <button className="card" onClick={()=>{chooseCode(g.code);I(-1);go('catalog')}}><div className="cover">{g.original&&g.id<100?<img src={g.id>=100?'/mascot.webp':'/games/'+g.id+'.webp'} loading={i<6?'eager':'lazy'} alt=""/>:<FeedCover name={g.name} id={g.id}/>}</div>
- <div className="caption"><b>{g.name}</b><div>{g.lowest!=null?<>เริ่มต้น <strong>{money(g.lowest)}</strong></>:g.items.some(x=>x.amount>0)?'ปิดชั่วคราว':'รอราคา wePAY'}</div></div></button>
+ <div className="caption"><b>{g.name}</b><div>{g.lowest!=null?<>เริ่มต้น <strong>{money(g.lowest)}</strong></>:g.items.some(x=>x.amount>0)?'ปิดชั่วคราว':'รออัปเดตราคา'}</div></div></button>
  <button className="star" aria-label={'โปรด '+g.name} aria-pressed={fav.includes(g.id)} onClick={()=>star(g.id)}><Heart/></button>
  </article>)}</div>
  {catalog&&!visible.length&&<div className="empty"><img src="/slide4.webp" alt=""/><h3>{tab===2&&!q&&!cat?'ยังไม่มีเกมโปรด':'ไม่พบเกมที่ค้นหา'}</h3><p>{tab===2&&!q&&!cat?'แตะหัวใจที่รูปเกมเพื่อเก็บไว้ที่นี่':'ลองค้นหาด้วยชื่ออื่น หรือเลือกดูเกมทั้งหมด'}</p><button className="btn soft" onClick={reset}>ดูเกมทั้งหมด</button></div>}
@@ -204,13 +204,13 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  {view==='guide'&&<><ol>{['เลือกเกมที่ต้องการเติม','กรอกไอดีผู้เล่นและเลือกเซิร์ฟเวอร์ให้ถูกต้อง','เลือกแพ็กเกจ ตรวจสอบข้อมูล แล้วบันทึกรายการ','โอนตามยอดในหน้าชำระเงิน ตรวจชื่อผู้รับก่อนยืนยัน','แนบสลิปในรายการเดิมภายใน 30 นาที เมื่อตรวจผ่าน ระบบจะส่งเติมอัตโนมัติ','เช็กสถานะได้ที่ “รายการของฉัน”'].map(x=><li key={x}>{x}</li>)}</ol><button className="btn primary wide" onClick={browse}>เลือกเกมเลย</button></>}
  {view==='help'&&<>{questions.map(([a,b])=><details key={a}><summary>{a}</summary><p>{b}</p></details>)}<div className="row"><Headphones/>แจ้งปัญหา{contact}</div></>}
  {view==='catalog'&&(chosen?<>
- <div className="wp-head">{chosen.original&&chosen.id<100?<img src={chosen.id>=100?'/mascot.webp':'/games/'+chosen.id+'.webp'} alt=""/>:<FeedCover name={chosen.name} id={chosen.id}/>}<div><h3>{chosen.name}</h3><small>wePAY · {chosen.code}</small></div></div>
+ <div className="wp-head">{chosen.original&&chosen.id<100?<img src={chosen.id>=100?'/mascot.webp':'/games/'+chosen.id+'.webp'} alt=""/>:<FeedCover name={chosen.name} id={chosen.id}/>}<div><h3>{chosen.name}</h3><small>{chosen.code}</small></div></div>
  {chosen.servers.length>0&&<details><summary>เซิร์ฟเวอร์ ({chosen.servers.length})</summary><p>{chosen.servers.join(' · ')}</p></details>}
- {feedError?<p className="note">กำลังแสดงราคาล่าสุดที่บันทึกไว้ โปรดรอการอัปเดตก่อนสั่งซื้อ</p>:!salesOpen?<p className="note">ดูแพ็กเกจและราคาได้ ร้านยังไม่เปิดรับชำระเงิน</p>:!chosen.items.some(x=>x.index>=0)&&<p className="note">{chosen.code==='KUROKOBSR'?'รอยืนยันรูปแบบ UID จาก wePAY':chosen.items.every(x=>!x.amount)?'รอ wePAY ระบุราคาแพ็กเกจ':chosen.items.every(x=>!x.active)?'wePAY ปิดบริการชั่วคราว':'เกมนี้ยังไม่เปิดรับออเดอร์อัตโนมัติ'}</p>}
+ {feedError?<p className="note">กำลังแสดงราคาล่าสุดที่บันทึกไว้ โปรดรอการอัปเดตก่อนสั่งซื้อ</p>:!salesOpen?<p className="note">ดูแพ็กเกจและราคาได้ ร้านยังไม่เปิดรับชำระเงิน</p>:!chosen.items.some(x=>x.index>=0)&&<p className="note">{chosen.code==='KUROKOBSR'?'รอยืนยันรูปแบบ UID':chosen.items.every(x=>!x.amount)?'รออัปเดตราคาแพ็กเกจ':chosen.items.every(x=>!x.active)?'ปิดบริการชั่วคราว':'เกมนี้ยังไม่เปิดรับออเดอร์อัตโนมัติ'}</p>}
  <div className="wp-list">{chosen.items.map((it,i)=>{
  const order=salesOpen&&!feedError&&it.index>=0&&!!chosen.original;
  return <button key={i} type="button" className="wp-pack" disabled={!it.active} aria-pressed={index===i} onClick={()=>{if(order&&chosen.original){pick(chosen.original);I(it.index);setQuote(token(opt.offers[chosen.id]?.[it.index]))}else I(i)}}>
- <span>{it.title||'ยังไม่ระบุรายละเอียดแพ็กเกจ'}{!it.active?<small>{it.amount>0?'wePAY ปิดบริการชั่วคราว':'wePAY ยังไม่ระบุราคา'}</small>:order?<small>เลือกเพื่อกรอกไอดีเกม</small>:index===i&&<small>ดูราคาเท่านั้น · ยังไม่เปิดรับรายการนี้</small>}</span>
+ <span>{it.title||'ยังไม่ระบุรายละเอียดแพ็กเกจ'}{!it.active?<small>{it.amount>0?'ปิดบริการชั่วคราว':'รออัปเดตราคา'}</small>:order?<small>เลือกเพื่อกรอกไอดีเกม</small>:index===i&&<small>ดูราคาเท่านั้น · ยังไม่เปิดรับรายการนี้</small>}</span>
  <strong>{it.amount>0?money(it.price):'—'}</strong></button>})}</div>
  {!chosen.items.length&&<p>ยังไม่มีแพ็กเกจ</p>}
  </>:<p>รายการเปลี่ยนแปลงแล้ว กรุณาเลือกเกมใหม่</p>)}
@@ -373,7 +373,7 @@ function SlipReceipt({id,staff,amount}:{id:string,staff:boolean,amount:number}){
  const f=e.currentTarget.files?.[0];e.currentTarget.value="";if(!f)return;
  if(f.size>4194304){setText("รูปต้องไม่เกิน 4 MB");return}
  const data=new FormData();data.append("file",f);setBusy(true);setText("กำลังตรวจสลิป…");
- try{const res=await fetch(url,{method:"POST",body:data});const x=await res.json();setText(x.verified?(x.review?"ตรวจสลิปผ่านแล้ว กรุณาติดต่อร้านเพื่อตรวจสถานะ ห้ามโอนซ้ำ":"ตรวจสลิปผ่านแล้ว รอผลจาก wePAY ตรวจได้ในรายการของฉัน"):x.error||"กรุณาติดต่อร้าน ห้ามโอนซ้ำ");if(x.verified)setOpen(false)}
+ try{const res=await fetch(url,{method:"POST",body:data});const x=await res.json();setText(x.verified?(x.review?"ตรวจสลิปผ่านแล้ว กรุณาติดต่อร้านเพื่อตรวจสถานะ ห้ามโอนซ้ำ":"ตรวจสลิปผ่านแล้ว ติดตามสถานะการเติมได้ในรายการของฉัน"):x.error||"กรุณาติดต่อร้าน ห้ามโอนซ้ำ");if(x.verified)setOpen(false)}
  catch{setText("กรุณาติดต่อร้าน ห้ามโอนซ้ำ")}finally{setBusy(false)}
  }}/></>}</section>
 }
