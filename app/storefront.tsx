@@ -1,4 +1,5 @@
 "use client";
+import {arrange,LayoutEditor,type ShopLayout} from './shop-layout';
 import {GameIcon,IconVersions} from './game-icon';
 import {useState,useEffect,useRef,type ReactNode} from 'react';
 import {Dashboard,type Result,type Me,type Player} from './dashboard';
@@ -30,9 +31,9 @@ async function request(path='',data?:unknown){
  try{const prior=localStorage.getItem('beka-device');if(prior)key=prior;else localStorage.setItem('beka-device',key)}catch{}
  const res=await fetch('/api/shop'+path,{method:data?'POST':'GET',body:data?JSON.stringify(data):undefined,headers:{'content-type':'application/json','x-beka-client':key},cache:'no-store'});
  if(!res.headers.get("content-type")?.includes('json'))throw Error('เชื่อมต่อร้านไม่สำเร็จ กรุณาลองอีกครั้ง');
- const value=await res.json() as Result & {roblox:RobloxPack[],icons:Record<string,string>,iconVersion:string,cardRefs?:string[],payment:BankInfo,signed:boolean,orders:Order[],order:Order,options:Options,admin:boolean,error?:string,provider?:Connection,notice?:string,balance:number,amounts:number[]};if(!res.ok)throw Error(value.error||'ทำรายการไม่ได้ กรุณาลองอีกครั้ง');return value;
+ const value=await res.json() as Result & {layout:ShopLayout,roblox:RobloxPack[],icons:Record<string,string>,iconVersion:string,cardRefs?:string[],payment:BankInfo,signed:boolean,orders:Order[],order:Order,options:Options,admin:boolean,error?:string,provider?:Connection,notice?:string,balance:number,amounts:number[]};if(!res.ok)throw Error(value.error||'ทำรายการไม่ได้ กรุณาลองอีกครั้ง');return value;
 }
-const shopMenu=[['ภาพรวม',Home],['บัญชีรับเงินและ QR',QrCode],['Slip2Go',ReceiptText],['wePAY',Wallet],['เกมและบัตรเงินสด',Gamepad2],['LINE OA',MessageCircle],['Roblox',Coins]] as const;
+const shopMenu=[['ภาพรวม',Home],['บัญชีรับเงินและ QR',QrCode],['Slip2Go',ReceiptText],['wePAY',Wallet],['เกมและบัตรเงินสด',Gamepad2],['LINE OA',MessageCircle],['Roblox',Coins],['จัดหน้าร้าน',LayoutDashboard]] as const;
 function Dialog({close,title,children,wide}:{wide?:boolean,close:()=>void,title:string,children:ReactNode}){
  const ref=useRef<HTMLDialogElement>(null);
  useEffect(()=>{const el=ref.current!;el.showModal();document.body.style.overflow='hidden';return()=>{el.close();document.body.style.overflow=''}},[]);
@@ -40,6 +41,7 @@ function Dialog({close,title,children,wide}:{wide?:boolean,close:()=>void,title:
  <div className="dialogHead"><h2>{wide&&<Settings/>}{title}</h2><button className="icon" aria-label="ปิด" onClick={close}><X/></button></div>{children}</section></dialog>
 }
 export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'account'}){
+ const [layout,setLayout]=useState<ShopLayout|null>(null);
  const [roblox,setRoblox]=useState<RobloxPack[]|null>(null);
  const [icons,setIcons]=useState<Record<string,string>>({});
  const iconRevision=useRef(0);
@@ -47,7 +49,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
   let active=true;
   async function refresh(){
    const mark=++iconRevision.current;
-   try{const data=await request('?gameIcons=1');if(active&&mark===iconRevision.current&&data.icons){setIcons(data.icons);setRoblox(data.roblox||[])}}catch{}
+   try{const data=await request('?gameIcons=1');if(active&&mark===iconRevision.current&&data.icons){setIcons(data.icons);setLayout(data.layout);setRoblox(data.roblox||[])}}catch{}
   }
   function wake(){if(!document.hidden)void refresh()}
   void refresh();document.addEventListener('visibilitychange',wake);
@@ -126,8 +128,9 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
   }
   if(!entries.some(e=>e.code===robloxCode))entries.push({code:robloxCode,name:'Roblox · Username',items:[],servers:[]});
  }
- const allGames=entries.map(c=>productCard(c,opt)).sort((a,b)=>(a.original?.id??100)-(b.original?.id??100));
- type Product=typeof allGames[number];
+ const defaultGames=entries.map(c=>productCard(c,opt)).sort((a,b)=>(a.original?.id??100)-(b.original?.id??100));
+ const allGames=arrange(defaultGames,layout);
+ type Product=ShopProduct;
  const canEdit=(entry:Product)=>!!entry.original&&entry.items.some(x=>x.reviewed);const isPaused=(code:string)=>(opt as Options & {pausedCodes?:string[]}).pausedCodes?.includes(code)===true;
  const accepts=(entry:Product)=>canEdit(entry)&&entry.items.some(x=>x.index>=0);
  const directGames=allGames.filter(g=>!isGameCard(g.id)),giftCards=allGames.filter(g=>isGameCard(g.id));
@@ -150,8 +153,10 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  const visiblePacks=items.map((it,k)=>({it,k,group:isGameCard(game.id)?packageTypes[0]:packageGroup(it.title)})).filter(({k})=>showPrice(k));
  const packGroups=packageTypes.map(name=>({name,rows:visiblePacks.filter(row=>row.group===name)})).filter(group=>group.rows.length);
  const cardTab=tab===3;
- const pool=allGames.filter(g=>tab===2?fav.includes(g.id):cardTab?isGameCard(g.id):!isGameCard(g.id)&&(!tab||g.id<6));
- const visible=pool.filter(g=>(!cat||g.category===cat)&&normal(g.name+' '+g.alias).includes(normal(q)));
+ const pool=allGames.filter(g=>tab===2?fav.includes(g.id):cardTab?isGameCard(g.id):!isGameCard(g.id)&&(!tab||g.popular));
+ const categories=Array.from(new Set([...groups,...pool.map(g=>g.category)])).filter(t=>pool.some(g=>g.category===t));
+ const activeCategory=categories.includes(cat)?cat:'';
+ const visible=pool.filter(g=>(!activeCategory||g.category===activeCategory)&&normal(g.name+' '+g.alias).includes(normal(q)));
  const go=(v:Panel|null)=>{V(v);E('');CopyDone(false);Saved(false)};
  function setup(){request().then(async v=>{const profile=v.me||(v.signed?(await request('',{action:'join'})).me:null);MeState(profile);O(v.options);setSalesOpen(v.salesOpen===true);A(v.admin);if(v.provider){Provider(v.provider);if(new URLSearchParams(location.search).has('wepay'))openLink(v.provider)}Ready(true);E('')}).catch(()=>E('โหลดข้อมูลร้านไม่ได้ กรุณาลองใหม่'))}
  useEffect(()=>{try{F(JSON.parse(localStorage.getItem('beka-fav')||'[]'))}catch{}setup()},[]);
@@ -226,7 +231,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  </section>
  <div className="bar" id="games"><div className="tabs" style={{flexWrap:"wrap"}}>{['เกมทั้งหมด','ยอดนิยม','รายการโปรด','บัตรเงินสด'].map((v,i)=><button key={v} aria-pressed={tab===i} onClick={()=>{reset();T(i)}}>{[<Gamepad2 key="game"/>,<Flame key="hot"/>,<Heart key="fav"/>,<CreditCard key="pin"/>][i]}{v}</button>)}</div>
  <div className="filters"><label className="search"><Search/><input type="search" value={q} placeholder={cardTab?'ค้นหาบัตร...':'ค้นหาเกม...'} aria-label={cardTab?'ค้นหาบัตร':'ค้นหาเกม'} onChange={e=>Q(e.target.value)}/></label>
- {!cardTab&&<label className={'filter '+(cat?'filterOn':'')}><SlidersHorizontal/><span>{cat||'ประเภทเกม'}</span><ChevronDown size={16}/><select aria-label="ประเภทเกม" value={cat} onChange={e=>C(e.target.value)}><option value="">ทุกประเภท</option>{groups.filter(t=>allGames.some(g=>g.category===t)).map(t=><option key={t}>{t}</option>)}</select></label>}</div></div>
+ {(!cardTab||categories.length>1)&&<label className={'filter '+(activeCategory?'filterOn':'')}><SlidersHorizontal/><span>{activeCategory||(cardTab?'ประเภทบัตร':'ประเภทเกม')}</span><ChevronDown size={16}/><select aria-label={cardTab?'ประเภทบัตร':'ประเภทเกม'} value={activeCategory} onChange={e=>C(e.target.value)}><option value="">ทุกประเภท</option>{categories.map(t=><option key={t}>{t}</option>)}</select></label>}</div></div>
  {!ready&&error&&<p className="error">{error} <button onClick={setup}>ลองใหม่</button></p>}
  <div className="wp-info" role="status"><strong>{catalog?(cardTab?'บัตรเงินสด ':tab?'พบ ':'ทั้งหมด ')+visible.length+(cardTab?' แบรนด์':tab?' รายการ':' เกม'):feedError?'โหลดเกมไม่สำเร็จ กำลังลองใหม่':'กำลังโหลดเกม…'}</strong>{catalog&&<span>{feedError?'ข้อมูลสำรอง · ':'อัปเดต '}{new Date(catalog.time).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} น.</span>}</div>
  <div className="grid">{visible.map((g,i)=><article key={g.id}>
@@ -365,6 +370,10 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  {selectedEntry.items.map((x,i)=><div className="row" key={i} style={{borderBottom:'1px solid #dbeae6',padding:'9px 0',gap:12}}><div style={{minWidth:0}}>{packLabel(x.title||selectedEntry.name)}<br/><small>{!x.active?'งดให้บริการ':!x.reviewed?'รอตรวจสอบแพ็กเกจ':x.index>=0?'ราคาขาย '+money(x.price):'ยังไม่เปิดขาย'}</small></div><b style={{whiteSpace:'nowrap'}}>{money(x.index>=0?x.price:x.amount)}</b></div>)}
  {!selectedEntry.items.length&&<p>ไม่มีแพ็กเกจจาก wePAY</p>}</div></details></section>}
  </>}
+ {pane===7&&(layout&&defaultGames.length?<LayoutEditor items={defaultGames} layout={layout} save={async draft=>{
+  const {layout:next}=await request('',{action:'shop_layout',...draft});
+  iconRevision.current++;setLayout(next);return next;
+ }}/>:<p>กำลังโหลดข้อมูลหน้าร้าน…</p>)}
  {pane===6&&(roblox?<RobloxPrices initialRows={roblox} onSave={packs=>{iconRevision.current++;setRoblox(packs)}}/>:<p>กำลังโหลดราคา Roblox…</p>)}
  {pane===5&&<section className="partner"> <label>LINE OA ID<input value={newLine} onChange={e=>L(e.target.value)} placeholder="@999zgyar"/></label><button type="button" className="btn soft wide" disabled={busy} onClick={()=>saveSettings()}>บันทึก LINE OA</button></section>}
  {saved&&<p className="note"><CircleCheck/>บันทึกการตั้งค่าแล้ว</p>}

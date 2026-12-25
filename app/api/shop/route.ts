@@ -43,7 +43,8 @@ async function handleGET(req:Request){
  if(query.has('gameIcons')){
   const {results}=await db.prepare("SELECT id,left(value,36) AS version FROM beka.shop_settings WHERE id LIKE 'icon-v1-%'").all();
   const prices=await db.prepare("SELECT value FROM beka.shop_settings WHERE id='roblox-prices-v1'").first<string>('value');
-  return json({roblox:prices?JSON.parse(prices):[],icons:Object.fromEntries(results.map(row=>[String(row.id).slice(8),row.version]))});
+  const layout=await db.prepare("SELECT value FROM beka.shop_settings WHERE id='store-layout-v1'").first<string>('value');
+  return json({layout:layout?JSON.parse(layout):{revision:'',rows:[]},roblox:prices?JSON.parse(prices):[],icons:Object.fromEntries(results.map(row=>[String(row.id).slice(8),row.version]))});
  }
  if(query.has('gameIcon')){
   const code=query.get('gameIcon')!;
@@ -79,6 +80,24 @@ async function handlePOST(req:Request){
  const raw=await req.text();if(raw.length>180000)return fail();
  let p;try{p=JSON.parse(raw)}catch{return fail()}
  if(!p||typeof p!=='object')return fail();
+ if(p.action==='shop_layout'){
+  if(!admin||req.headers.get('origin')!==new URL(req.url).origin)return fail('เฉพาะแอดมิน',403);
+  if(!Array.isArray(p.rows)||p.rows.length>500||typeof p.revision!=='string')return fail();
+  const seen=new Set<string>(),rows=[];
+  for(const row of p.rows){
+   if(!row||typeof row.code!=='string'||!/^[A-Za-z0-9_-]{1,48}$/.test(row.code)||seen.has(row.code)||
+      typeof row.category!=='string'||!row.category.trim()||row.category.length>40||typeof row.popular!=='boolean')return fail();
+   seen.add(row.code);
+   rows.push({code:row.code,category:row.category.trim(),popular:row.popular});
+  }
+  const layout={revision:crypto.randomUUID(),rows};
+  const value=JSON.stringify(layout);
+  const changed=p.revision
+   ?await db.prepare("UPDATE beka.shop_settings SET value=? WHERE id='store-layout-v1' AND value::jsonb->>'revision'=?").bind(value,p.revision).run()
+   :await db.prepare("INSERT INTO beka.shop_settings(id,value) VALUES ('store-layout-v1',?) ON CONFLICT(id) DO NOTHING").bind(value).run();
+  if(!changed.meta.changes)return fail('มีการเปลี่ยนแปลงจากอีกหน้าต่าง กรุณาเปิดเมนูใหม่แล้วลองอีกครั้ง',409);
+  return json({layout});
+ }
  if(p.action==='roblox_prices'){
   if(!admin||req.headers.get('origin')!==new URL(req.url).origin)return fail('เฉพาะแอดมิน',403);
   if(!Array.isArray(p.packages)||p.packages.length>100)return fail('บันทึกได้ไม่เกิน 100 แพ็กเกจ');

@@ -169,3 +169,30 @@ dialog.shop-settings{width:min(1200px,94vw);max-width:none;margin:auto;color:#10
 .roblox-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 36px;gap:10px;align-items:end;margin-top:12px}
 .roblox-row button{height:46px;margin-bottom:10px;color:#ae2435}
 .shop-body .partner .btn.primary{background:#007458;color:white}
+
+.layout-tools{position:sticky;top:0;z-index:2;background:white;padding:4px 0 10px;border-bottom:1px solid var(--line)}
+.layout-tools>div,.layout-move,.layout-handle{display:flex;align-items:center;gap:6px}
+.layout-tools>div{flex-wrap:wrap;margin-bottom:10px}
+.layout-tools button,.layout-move button{min-height:38px;padding:6px 12px;border-radius:10px;background:#f2f6f6;font-size:.93rem}
+.layout-tools button[aria-pressed=true]{background:#d5f5ea;color:#00593f;font-weight:600}
+.layout-tools .btn.primary{margin-left:auto;background:#007458;color:white}
+.layout-tools p{font-size:.87rem;color:#425e64;padding-top:6px}
+.layout-item{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,25%) 198px;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.layout-handle{cursor:grab;min-width:0;font-weight:500}
+.layout-handle svg{flex:none;color:#8b9eaa}
+.layout-handle img{width:42px;height:42px;border-radius:10px;object-fit:cover;pointer-events:none}
+.layout-move{justify-content:flex-end}
+.layout-move button{flex:none;padding:9px}
+.layout-move button[aria-pressed=true]{color:#c64c12;background:#ffebdb}
+.layout-move button[aria-pressed=true] svg{fill:#ffc08b}
+.shop-settings .layout-item select{margin:0;height:40px;padding:4px 7px;font-size:.92rem;width:100%}
+.shop-settings .layout-move select{width:64px}
+@media(max-width:760px){
+ .layout-item{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+ .layout-handle{grid-column:1/-1}
+ .layout-move{gap:3px}
+ .layout-move button{padding:7px}
+ .shop-settings .layout-move select{width:52px}
+ .layout-tools button,.shop-settings .layout-tools .btn.primary{font-size:.84rem;padding:6px 8px;min-height:36px}
+}
+@media(max-height:550px){.layout-tools{position:static}}
