@@ -3,7 +3,7 @@ import {IdGuide,preparePicture} from './id-guide';
 import {GameIcon} from './game-icon';
 import {useEffect,useState,useRef} from 'react';
 import {Users,ReceiptText,LayoutDashboard,Settings2,Gamepad2,UserRound,Search,RefreshCw,LogOut,Wallet,Clock3,CheckCircle2,Trash2,Plus,Save,ShieldCheck,PauseCircle,PlayCircle,ChevronLeft,ChevronRight} from 'lucide-react';
-import {secondField,games,steps,extra,idHint,validReference,type Order,type Game} from './catalog';
+import {robloxUsernameId,orderLabel,secondField,games,steps,extra,idHint,validReference,type Order,type Game} from './catalog';
 export type Player={game:number,uid:string,region:string};
 type Member={avatar?:string|null,username?:string|null,code:string,nickname:string,joined:number,paused:number,orders:number,spent:number,last_order:number|null};
 export type Me=Omit<Member,'orders'|'spent'>&{avatar?:string|null,players:Player[],mail:string,admin:boolean};
@@ -66,7 +66,10 @@ export function Dashboard(p:Props){
    request('?'+new URLSearchParams({area,tab,sort,page:String(page),q,status:filter})).then(r=>{if(active)Data(r)})
     .catch(e=>{if(active)ErrorText(err(e))}).finally(()=>{if(active)Loading(false)})
   },q?230:0);
-  return ()=>{active=false;clearTimeout(timer)}
+  const poll=staff&&(home||orders)?window.setInterval(()=>{
+   if(document.visibilityState==='visible')request('?'+new URLSearchParams({area,tab,sort,page:String(page),q,status:filter})).then(r=>{if(active)Data(r)}).catch(()=>{})
+  },30000):undefined;
+  return ()=>{active=false;clearTimeout(timer);window.clearInterval(poll)}
  },[area,tab,page,q,filter,refresh,p.revision,sort]);
  async function change(body:object,message:string){
   if(saving)return;
@@ -118,7 +121,7 @@ export function Dashboard(p:Props){
  {!!stats?.review&&<button className="btn soft" onClick={()=>{move('orders');Filter('5')}}>รอตรวจสอบผลทุกวันรวม {stats.review} รายการ</button>}</section></>}
  {(orders||people)&&<div className="tools">
  <label className="search"><Search/><input type="search" maxLength={80} aria-label="ค้นหา" placeholder={people?'ชื่อ Username หรือรหัสสมาชิก':staff?'เลขรายการ เกม ไอดี หรือสมาชิก':'เลขรายการ เกม หรือไอดี'} value={q} onChange={e=>{Q(e.target.value);Page(0);Pending(null)}}/></label>
- <select aria-label="กรองสถานะ" value={filter} onChange={e=>{Filter(e.target.value);Page(0);Pending(null)}}><option value="">ทุกสถานะ</option>{(people?['ปกติ','พักการสั่งซื้อ']:steps).map((s,i)=><option key={i} value={i}>{s}</option>)}</select></div>}
+ <select aria-label="กรองสถานะ" value={filter} onChange={e=>{Filter(e.target.value);Page(0);Pending(null)}}><option value="">ทุกสถานะ</option>{(people?['ปกติ','พักการสั่งซื้อ']:steps).map((s,i)=><option key={i} value={i}>{!people&&i===1?'กำลังดำเนินการ / รอแอดมิน':s}</option>)}</select></div>}
  {people&&<label style={{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}}>เรียงสมาชิก<select aria-label="เรียงสมาชิก" value={sort} onChange={e=>{Sort(e.target.value);Page(0);Pending(null)}}><option value="newest">สมัครล่าสุด</option><option value="recent">สั่งซื้อล่าสุด</option><option value="spent">ยอดซื้อสูงสุด</option></select></label>}
  {pending&&people&&<div className="box pausing"><b>{pending.paused?'เปิดให้สั่งซื้ออีกครั้ง':'พักการสั่งซื้อ'} · {pending.nickname} ({pending.code})</b><p>{pending.paused?'สมาชิกจะสร้างออเดอร์ใหม่ได้อีกครั้ง':'สมาชิกจะยังดูรายการเดิมได้ แต่จะสั่งซื้อเพิ่มไม่ได้'}</p>
  <div className="shortcuts"><button disabled={saving} onClick={()=>Pending(null)}>ยกเลิก</button><button disabled={saving} className="btn primary" onClick={()=>change({action:'access',code:pending.code,paused:!pending.paused},'อัปเดตสิทธิ์สั่งซื้อแล้ว')}>ยืนยัน</button></div></div>}
@@ -135,10 +138,10 @@ export function Dashboard(p:Props){
  {!!m.paused&&<span className="pill s3">พักการสั่งซื้อ</span>}</div>)}</>:<>
  {!list?.length&&<div className="nocontent"><ReceiptText size={30}/><b>{q||filter?'ไม่พบรายการที่ค้นหา':'ยังไม่มีออเดอร์'}</b>{!q&&!filter&&<a className="btn soft" href="/">ไปหน้าร้าน</a>}</div>}
  {list?.map(o=><button className="record" key={o.id} onClick={()=>p.showOrder(o)}>
- <GameIcon id={o.game}/><div><b>{gameById(o.game).name}</b><small>{o.id}</small>{staff&&o.member&&<small>{o.nickname} · {o.member}</small>}</div>
+ <GameIcon id={o.game}/><div><b>{gameById(o.game).name}</b><small>{o.id}</small>{o.game===robloxUsernameId&&<small>@{o.uid} · {o.item}</small>}{staff&&o.member&&<small>{o.nickname} · {o.member}</small>}</div>
  <div className="packinfo"><span>{o.item}</span><small>{date(o.created,true)}</small></div>
  <div className="sum"><b>{amount(o.price)}</b>{!!o.demo&&<small>ตัวอย่าง</small>}</div>
- <span className={'pill s'+o.status}>{steps[o.status]}</span></button>)}</>}
+ <span className={'pill s'+o.status}>{orderLabel(o)}</span></button>)}</>}
  {!home&&(data?.more||page>0)&&<div className="pager"><button disabled={!page||loading} onClick={()=>{Page(page-1);Pending(null)}}><ChevronLeft/>ก่อนหน้า</button><button disabled={!data?.more||loading} onClick={()=>{Page(page+1);Pending(null)}}>ถัดไป<ChevronRight/></button></div>}
  </div>}
  {tab==='profile'&&<form className="box editprofile" onSubmit={e=>{e.preventDefault();if(reading)return;change({action:'profile',nickname:nick,avatar:photo},'บันทึกโปรไฟล์แล้ว')}}>
