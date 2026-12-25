@@ -232,7 +232,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  <p className="idhelp">{idHint(game.id)}</p><h3>เลือกแพ็กเกจ</h3>
  {groups.map(({name,rows})=><div key={name}>
   {(groups.length>1||name!==packageTypes[0])&&<h4 style={{margin:'16px 0 10px',fontSize:15,color:'#00694f',borderLeft:'4px solid #00b886',paddingLeft:9}}>{name}</h4>}
-  <div className="packs">{rows.map(({it,k})=><button key={k} style={rows.length===1?{gridColumn:'1 / -1'}:undefined} type="button" aria-pressed={!!selected&&index===k} onClick={()=>{setQuote(token(it));I(k);E('')}}>{packLabel(it.title)}<strong>{money(it.price)}</strong>{!!selected&&index===k&&<Check size={16}/>}</button>)}</div>
+  <div className="packs">{rows.map(({it,k})=><button key={k} style={rows.length===1?{gridColumn:'1 / -1'}:undefined} type="button" aria-pressed={!!selected&&index===k} onClick={()=>{setQuote(token(it));I(k);E('')}}><span style={{display:'flex',alignItems:'center',gap:6,overflowWrap:'anywhere',lineHeight:1.35}}><CurrencyIcon title={it.title} game={game.name}/><span>{packLabel(it.title)}</span></span><strong>{money(it.price)}</strong>{!!selected&&index===k&&<Check size={16}/>}</button>)}</div>
  </div>)}
  {(!orderable||!items.some((_,k)=>showPrice(k)))&&<p className="note"><Info/>ยังไม่มีแพ็กเกจที่เปิดขาย กรุณาเลือกเกมอื่นหรือลองใหม่อีกครั้ง</p>}
  {!salesOpen||!isLive?<p className="note">ยังไม่เปิดรับชำระเงิน</p>:ready&&!me?<button type="button" onClick={()=>openMember()} className="btn primary wide">เข้าสู่ระบบเพื่อสั่งซื้อ</button>:me?.paused?<p className="error">บัญชีนี้ถูกพักการสั่งซื้อ กรุณาติดต่อร้านทาง LINE</p>:<button disabled={!ready||!selected||!showPrice(index)} className="btn primary wide">ตรวจสอบรายการ {selected&&money(selected.price)}</button>}</form>}
@@ -535,6 +535,32 @@ function packageGroup(title:string){
  if(/pass|พาส|บัตร|membership|subscription|สมาชิก|\bcard\b/i.test(title))return packageTypes[3];
  if(/bundle|แพ็ก|แพ็ค|\bpack|พิเศษ/i.test(title))return packageTypes[4];
  return packageTypes[0];
+}
+// Decorative artwork only. The original package title remains the accessible label.
+function CurrencyIcon({title,game}:{title:string,game:string}){
+ const group=packageGroup(title);
+ const pass=group!==packageTypes[0]&&group!==packageTypes[4];
+ const ticket=pass||/coupon|คูปอง|bonds|monochrome/i.test(title);
+ const heart=/heart diamond/i.test(title);
+ const berry=/berr(y|ies)/i.test(title);
+ const orb=/orbs?|echoes|beads/i.test(title);
+ const crystal=/shard|crystal|lunite|lattice|core/i.test(title);
+ const coin=/coins?|เหรียญ|golds?|points?|platinum|tokens?|zeny|\b(uc|cp|rp|rc)\b/i.test(title);
+ const mark=title.match(/\b(UC|CP|RP|RC|FC|TFT)\b/i)?.[0].toUpperCase()||(/valorant/i.test(game)?'VP':/zeny/i.test(title)?'Z':/delta/i.test(title)?'Δ':'');
+ const color=pass?(group===packageTypes[1]?'#087cb5':group===packageTypes[2]?'#8443cd':'#d4840a'):
+  heart||berry||/pink|oneiric/i.test(title)?'#e83781':/ruby|แดง|crimson|echoes|valorant/i.test(title+' '+game)?'#d73348':
+  /lunite|lattice|orbs?|ศักดิ์สิทธิ์|zem/i.test(title)?'#7951dc':/monochrome|platinum|\bUC\b/i.test(title)?'#536780':
+  /delta|FC POINTS|core/i.test(title)?'#009b80':ticket?'#da4653':coin?'#d88a09':/mobile legends|star gems|dragon crystal/i.test(title+' '+game)?'#326be1':'#009cd5';
+ const star=<path fill="white" d="M16 7l2.6 5.9 6.4.6-4.8 4.3 1.5 6.2-5.7-3.3-5.7 3.3 1.5-6.2L7 13.5l6.4-.6Z"/>;
+ return <svg aria-hidden="true" focusable="false" viewBox="0 0 32 32" fill={color} style={{position:'static',width:25,height:25,flex:'0 0 25px',transform:'none',display:'block',filter:'drop-shadow(0 1px 1px #14364a24)'}}>
+ {ticket?<g transform="rotate(-13 16 16)"><path d="M2 6h28v7a3 3 0 0 0 0 6v7H2v-7a3 3 0 0 0 0-6Z"/><path d="M3 7h26L3 21Z" fill="#fff" opacity=".26"/><path d="M24 7v18" stroke="white" strokeDasharray="3 2"/><g transform="translate(1 3) scale(.81)">{star}</g></g>:
+ heart?<><path d="M2 10l5-6h6l3 4 3-4h6l5 6-1 6-13 13L3 16Z"/><path d="M2 10l5-6h6l3 4 3-4h6l5 6-14 4Z" fill="#ff9bc7"/><path d="M7 11l9 3 9-3-9 18Z" fill="#ff659d"/><path d="M7 11l2-5h4Z" fill="white"/></>:
+ berry?<><path d="M4 13Q5 5 16 8Q27 5 28 13Q26 25 16 30Q6 25 4 13"/><path d="M16 9L6 3l8 1 4-4 1 5 8-2-8 7Z" fill="#00aa74"/>{star}</>:
+ coin||orb?<><circle cx="16" cy="16" r="14"/><circle cx="16" cy="16" r="11.5" stroke="#fff" strokeOpacity=".6" strokeWidth="1.7"/><path d="M4 19A13 13 0 0 1 26 8Z" fill="#fff" opacity=".32"/>{mark?<text x="16" y="20" textAnchor="middle" fill="white" fontSize={mark.length>2?9:12} fontWeight="900">{mark}</text>:star}</>:
+ crystal?<><path d="M16 1L28 13 16 31 4 18Z"/><path d="M16 1L12 16 4 18Z" fill="#fff" opacity=".7"/><path d="M16 1L28 13 12 16 16 31 21 14Z" fill="#fff" opacity=".4"/><path d="M12 16L28 13 16 31Z" fill="#251780" opacity=".2"/></>:
+ /candies/i.test(title)?<g transform="rotate(-30 16 16)"><path d="M1 9L16 16 1 23ZM31 9L16 16 31 23Z"/><circle cx="16" cy="16" r="9" fill="#ff608b"/><path d="M11 10L17 24M16 8L22 21" stroke="white" strokeWidth="3"/></g>:
+ <><path d="M1 12L8 4H24L31 12 16 29Z"/><path d="M1 12L8 4H24L31 12Z" fill="white" opacity=".5"/><path d="M9 12L16 4 23 12 16 29Z" fill="white" opacity=".35"/><path d="M8 4L9 12 16 4Z" fill="white" opacity=".85"/><path d="M23 12H31L16 29Z" fill="#263681" opacity=".25"/></>}
+ </svg>
 }
 function packLabel(title:string){
  return title.replace(/(?:฿\s*[\d,]+(?:\.\d+)?|[\d,]+(?:\.\d+)?\s*บาท)/g,' ').replace(/^\s*ได้รับ\s*/,'').replace(/\s+/g,' ').trim()||title;
