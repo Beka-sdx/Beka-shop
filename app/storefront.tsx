@@ -2,7 +2,7 @@
 import {useState,useEffect,useRef,type ReactNode} from 'react';
 import {Dashboard,type Result,type Me,type Player} from './dashboard';
 import {Eye,EyeOff,UserRound,LayoutDashboard,Gamepad2,Heart,Flame,BookOpen,SlidersHorizontal,Search,Check,ReceiptText,MessageCircle,X,ChevronDown,ChevronRight,ChevronLeft,Copy,Store,RefreshCw,CircleCheck,Headphones,Trash2,Plus,Menu,HelpCircle,Info} from 'lucide-react';
-import {games,steps,packs,validReference,idHint,extra,available,service,type Offer,initial,live,type Options,type Order,type Game} from './catalog';
+import {secondField,games,steps,packs,validReference,idHint,extra,available,service,type Offer,initial,live,type Options,type Order,type Game} from './catalog';
 type Connection={link:{ip:string,host:string,observed:string,tested:number,connected:boolean},configured:boolean,enabled:boolean};
 type Panel='catalog'|'relay'|'pay'|'guide'|'select'|'review'|'history'|'receipt'|'setup'|'manage'|'help'|'menu'|'cancel'|'confirm';
 const money=(n:number)=>'฿'+n.toLocaleString('en-US');
@@ -99,7 +99,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  },[area,admin,refreshFeed]);
  const allGames=(catalog?.entries||[]).map(c=>productCard(c,opt)).sort((a,b)=>(a.original?.id??100)-(b.original?.id??100));
  type Product=typeof allGames[number];
- const canEdit=(entry:Product)=>!!entry.original&&entry.original.id!==15&&available(entry.original.id).length>0;
+ const canEdit=(entry:Product)=>!!entry.original&&available(entry.original.id).length>0;
  const accepts=(entry:Product)=>canEdit(entry)&&entry.items.some(x=>x.index>=0);
  const readyGames=allGames.filter(accepts).length;
  const matchesQuery=allGames.filter(g=>normal(g.name+' '+g.alias).includes(normal(gameQuery)));
@@ -155,7 +155,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
   })
  }
  const titles={catalog:'แพ็กเกจและราคา',relay:'เชื่อมต่อ wePAY',pay:'ยืนยันการใช้เครดิต wePAY',guide:'วิธีเติมเกม',help:'คำถามที่พบบ่อย',select:'เติมเกม',review:'ตรวจสอบรายการ',history:'รายการของฉัน',receipt:'รายละเอียดรายการ',menu:'เมนู',setup:'ตั้งค่าร้าน',manage:'จัดการออเดอร์',cancel:'ยืนยันการยกเลิก',confirm:'ยืนยันสถานะ'};
- const details=(g:Game,id:string,zone:string,item:string,price:number,demo:boolean)=><div className="details"><div className="selectedGame"><img src={'/games/'+g.id+'.webp'} alt=""/><div><b>{g.name}</b><p>{item}</p></div></div><div>{g.label}<b>{id}</b></div>{zone&&<div>{extra(g.id)}<b>{zone}</b></div>}<div>{demo?'ราคาตัวอย่าง':'ยอดรวม'}<strong>{money(price)}</strong></div></div>;
+ const details=(g:Game,id:string,zone:string,item:string,price:number,demo:boolean)=><div className="details"><div className="selectedGame"><img src={g.id>=100?'/mascot.webp':'/games/'+g.id+'.webp'} alt=""/><div><b>{g.name}</b><p>{item}</p></div></div><div>{g.label}<b>{id}</b></div>{zone&&<div>{extra(g.id)}<b>{zone}</b></div>}<div>{demo?'ราคาตัวอย่าง':'ยอดรวม'}<strong>{money(price)}</strong></div></div>;
  const reset=()=>{T(0);Q('');C('')};
  return <>
  <style>{navigationStyles}</style>
@@ -188,7 +188,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  {!ready&&error&&<p className="error">{error} <button onClick={setup}>ลองใหม่</button></p>}
  <div className="wp-info" role="status"><strong>{catalog?'wePAY · '+allGames.length+' เกม'+(visible.length!==allGames.length?' · พบ '+visible.length+' เกม':''):feedError?'เชื่อมต่อ wePAY ไม่สำเร็จ กำลังลองใหม่':'กำลังโหลดเกมจาก wePAY…'}</strong>{catalog&&<span>{feedError?'ข้อมูลสำรอง · ':'อัปเดต '}{new Date(catalog.time).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} น.</span>}</div>
  <div className="grid">{visible.map((g,i)=><article key={g.id}>
- <button className="card" onClick={()=>{chooseCode(g.code);I(-1);go('catalog')}}><div className="cover">{g.original?<img src={'/games/'+g.id+'.webp'} loading={i<6?'eager':'lazy'} alt=""/>:<FeedCover name={g.name} id={g.id}/>}</div>
+ <button className="card" onClick={()=>{chooseCode(g.code);I(-1);go('catalog')}}><div className="cover">{g.original&&g.id<100?<img src={g.id>=100?'/mascot.webp':'/games/'+g.id+'.webp'} loading={i<6?'eager':'lazy'} alt=""/>:<FeedCover name={g.name} id={g.id}/>}</div>
  <div className="caption"><b>{g.name}</b><div>{g.lowest!=null?<>เริ่มต้น <strong>{money(g.lowest)}</strong></>:g.items.some(x=>x.amount>0)?'ปิดชั่วคราว':'รอราคา wePAY'}</div></div></button>
  <button className="star" aria-label={'โปรด '+g.name} aria-pressed={fav.includes(g.id)} onClick={()=>star(g.id)}><Heart/></button>
  </article>)}</div>
@@ -201,9 +201,9 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  {view==='guide'&&<><ol>{['เลือกเกมที่ต้องการเติม','กรอกไอดีผู้เล่นและเลือกเซิร์ฟเวอร์ให้ถูกต้อง','เลือกแพ็กเกจ ตรวจสอบข้อมูล แล้วบันทึกรายการ','โอนตามยอดในหน้าชำระเงิน ตรวจชื่อผู้รับก่อนยืนยัน','แนบสลิปในรายการเดิมภายใน 30 นาที เมื่อตรวจผ่าน ระบบจะส่งเติมอัตโนมัติ','เช็กสถานะได้ที่ “รายการของฉัน”'].map(x=><li key={x}>{x}</li>)}</ol><button className="btn primary wide" onClick={browse}>เลือกเกมเลย</button></>}
  {view==='help'&&<>{questions.map(([a,b])=><details key={a}><summary>{a}</summary><p>{b}</p></details>)}<div className="row"><Headphones/>แจ้งปัญหา{contact}</div></>}
  {view==='catalog'&&(chosen?<>
- <div className="wp-head">{chosen.original?<img src={'/games/'+chosen.id+'.webp'} alt=""/>:<FeedCover name={chosen.name} id={chosen.id}/>}<div><h3>{chosen.name}</h3><small>wePAY · {chosen.code}</small></div></div>
+ <div className="wp-head">{chosen.original&&chosen.id<100?<img src={chosen.id>=100?'/mascot.webp':'/games/'+chosen.id+'.webp'} alt=""/>:<FeedCover name={chosen.name} id={chosen.id}/>}<div><h3>{chosen.name}</h3><small>wePAY · {chosen.code}</small></div></div>
  {chosen.servers.length>0&&<details><summary>เซิร์ฟเวอร์ ({chosen.servers.length})</summary><p>{chosen.servers.join(' · ')}</p></details>}
- {feedError?<p className="note">กำลังแสดงราคาล่าสุดที่บันทึกไว้ โปรดรอการอัปเดตก่อนสั่งซื้อ</p>:!salesOpen?<p className="note">ดูแพ็กเกจและราคาได้ ร้านยังไม่เปิดรับชำระเงิน</p>:!chosen.items.some(x=>x.index>=0)&&<p className="note">เกมนี้ยังไม่เปิดรับออเดอร์อัตโนมัติ</p>}
+ {feedError?<p className="note">กำลังแสดงราคาล่าสุดที่บันทึกไว้ โปรดรอการอัปเดตก่อนสั่งซื้อ</p>:!salesOpen?<p className="note">ดูแพ็กเกจและราคาได้ ร้านยังไม่เปิดรับชำระเงิน</p>:!chosen.items.some(x=>x.index>=0)&&<p className="note">{chosen.code==='KUROKOBSR'?'รอยืนยันรูปแบบ UID จาก wePAY':chosen.items.every(x=>!x.amount)?'รอ wePAY ระบุราคาแพ็กเกจ':chosen.items.every(x=>!x.active)?'wePAY ปิดบริการชั่วคราว':'เกมนี้ยังไม่เปิดรับออเดอร์อัตโนมัติ'}</p>}
  <div className="wp-list">{chosen.items.map((it,i)=>{
  const order=salesOpen&&!feedError&&it.index>=0&&!!chosen.original;
  return <button key={i} type="button" className="wp-pack" disabled={!it.active} aria-pressed={index===i} onClick={()=>{if(order&&chosen.original){pick(chosen.original);I(it.index)}else I(i)}}>
@@ -212,10 +212,10 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  {!chosen.items.length&&<p>ยังไม่มีแพ็กเกจ</p>}
  </>:<p>รายการเปลี่ยนแปลงแล้ว กรุณาเลือกเกมใหม่</p>)}
  {view==='select'&&<form onSubmit={e=>{e.preventDefault();if(!validReference(game,uid,region))return E('ตรวจสอบ '+game.label+(region?' และ'+extra(game.id):'')+' ให้ตรงกับข้อมูลในเกม');if(!selected||!showPrice(index))return E('กรุณาเลือกแพ็กเกจ');go('review')}}>
- <div className="selectedGame"><img src={'/games/'+game.id+'.webp'} alt=""/><div><h3>{game.name}</h3><p>{game.category}</p></div></div>
+ <div className="selectedGame"><img src={game.id>=100?'/mascot.webp':'/games/'+game.id+'.webp'} alt=""/><div><h3>{game.name}</h3><p>{game.category}</p></div></div>
  {known&&<button className="btn soft savedplayer" type="button" onClick={()=>{U(known.uid);R(known.region);E('')}}>ใช้ไอดีที่บันทึก · {known.uid} {known.region}</button>}
- <div className="fields"><label>{game.label}<input required value={uid} inputMode={game.label==='Player Tag'?'text':'numeric'} maxLength={40} onChange={e=>U(e.target.value.trim())} placeholder={'กรอก '+game.label}/></label>
- {game.id===4||game.id===15?<label>{extra(game.id)}<input required inputMode={game.id===4?"numeric":"text"} maxLength={10} value={region} onChange={e=>R(e.target.value.trim())} placeholder={"กรอก "+extra(game.id)}/></label>:game.regions.length>0&&<label>เซิร์ฟเวอร์<select required value={region} onChange={e=>R(e.target.value)}><option value="">เลือกเซิร์ฟเวอร์</option>{game.regions.map(z=><option key={z}>{z}</option>)}</select></label>}</div>
+ <div className="fields"><label>{game.label}<input required value={uid} inputMode={game.id>=100||game.label==='Player Tag'?'text':'numeric'} maxLength={40} onChange={e=>U(e.target.value.trimStart())} placeholder={'กรอก '+game.label}/></label>
+ {secondField(game.id)?<label>{extra(game.id)}<input required inputMode={game.id===4?"numeric":"text"} maxLength={20} value={region} onChange={e=>R(e.target.value.trim())} placeholder={"กรอก "+extra(game.id)}/></label>:game.regions.length>0&&<label>เซิร์ฟเวอร์<select required value={region} onChange={e=>R(e.target.value)}><option value="">เลือกเซิร์ฟเวอร์</option>{game.regions.map(z=><option key={z}>{z}</option>)}</select></label>}</div>
  <p className="idhelp">{idHint(game.id)}</p><h3>เลือกแพ็กเกจ</h3>
  <div className="packs">{items.map((it,k)=>showPrice(k)&&<button key={k} type="button" aria-pressed={index===k} onClick={()=>{I(k);E('')}}>{it.title}<strong>{money(it.price)}</strong>{index===k&&<Check size={16}/>}</button>)}</div>
  {!isLive&&<p className="note"><Info/>แพ็กเกจและราคาเป็นตัวอย่าง สอบถามราคาจริงกับร้านก่อนจ่ายเงิน</p>}
@@ -224,7 +224,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  {(view==='manage'||view==='history')&&<>
  <div className="row"><label className="search"><Search/><input value={query} placeholder="ค้นหาเลขรายการหรือเกม" onChange={e=>Query(e.target.value)}/></label><button className="icon" aria-label="รีเฟรช" disabled={busy} onClick={()=>orders(staff)}><RefreshCw/></button></div>
  {busy?<p>กำลังโหลด…</p>:!history.length?<div className="empty"><img src="/slide4.webp" alt=""/><h3>ยังไม่มีรายการ</h3><button onClick={browse} className="btn soft">เลือกเกม</button></div>:<>
- {history.filter(o=>normal(o.id+byId(o.game).name+o.uid).includes(normal(query))).map(o=><button key={o.id} className="order" onClick={()=>{D(o);Tx('');go('receipt')}}><img src={'/games/'+o.game+'.webp'} alt=""/><div><b>{byId(o.game).name}</b><small>{o.id}</small>{o.demo&&<small>ตัวอย่าง</small>}</div><div><b>{money(o.price)}</b><small>{o.status===0&&!o.demo?'รอชำระเงิน':steps[o.status]}</small></div></button>)}
+ {history.filter(o=>normal(o.id+byId(o.game).name+o.uid).includes(normal(query))).map(o=><button key={o.id} className="order" onClick={()=>{D(o);Tx('');go('receipt')}}><img src={o.game>=100?'/mascot.webp':'/games/'+o.game+'.webp'} alt=""/><div><b>{byId(o.game).name}</b><small>{o.id}</small>{o.demo&&<small>ตัวอย่าง</small>}</div><div><b>{money(o.price)}</b><small>{o.status===0&&!o.demo?'รอชำระเงิน':steps[o.status]}</small></div></button>)}
  {history.every(o=>!normal(o.id+byId(o.game).name+o.uid).includes(normal(query)))&&<p>ไม่พบรายการ</p>}</>}
  {admin&&<button className="btn soft wide" onClick={()=>staff?manage():orders(true)}>{staff?'ตั้งค่าร้าน':'จัดการออเดอร์ทั้งหมด'}</button>}</>}
  {view==='receipt'&&current&&<>
