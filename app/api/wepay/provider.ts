@@ -1,6 +1,6 @@
 import {db} from '../database';
 import {env} from 'cloudflare:workers';
-import {extraDescriptions,service,ref,type Order} from '../../catalog';
+import {extraDescriptions,service,ref,isGameCard,cardTitle,type Order} from '../../catalog';
 import raw from './descriptions.json';
 const descriptions:Record<string,Record<string,string>>={...raw,...extraDescriptions};
 const endpoint='https://www.wepay.in.th/client_api.json.php';
@@ -65,6 +65,16 @@ export function liveTitle(game:number,amount:number,rawText:string){
 }
 export async function checkSource(game:number){
  const s=service(game);if(!s)throw new ProviderError('เกมนี้ไม่มีรหัสบริการ');
+ if(isGameCard(game)){
+  const raw=await db.prepare("SELECT value FROM beka.shop_settings WHERE id='gtopup-source-v1'").first<string>('value');
+  const feed=raw?JSON.parse(raw):null;
+  if(!feed||!(Math.abs(Date.now()-feed.time)<300000))throw new ProviderError('กำลังอัปเดตสต็อกบัตร กรุณาลองใหม่');
+  const matches=feed.data.cashcard.filter((c:{company_id:string})=>'PIN_'+c.company_id===s.code);
+  if(matches.length!==1)throw new ProviderError('บัตรนี้ไม่พร้อมจำหน่าย');
+  const rows:{price:number,product_availability:boolean}[]=matches[0].denomination;
+  const offers=rows.filter(x=>x.product_availability===true&&Number.isInteger(x.price)&&x.price>0&&rows.filter(y=>y.price===x.price).length===1).map(x=>({amount:x.price,title:cardTitle(x.price)}));
+  return {offers,amounts:offers.map(x=>x.amount)};
+ }
  await limit();
  const res=await fetch('https://www.wepay.in.th/comp_export.php?json',{redirect:'manual',signal:AbortSignal.timeout(9000),cache:'no-store'});
  if(!res.ok)throw new ProviderError('ตรวจสอบแค็ตตาล็อก wePAY ไม่สำเร็จ');
@@ -99,7 +109,7 @@ export async function submit(id:string,actor:string){
  if(!claim.meta.changes)throw new ProviderError('รายการถูกดำเนินการแล้วหรือยังไม่ได้ตรวจสลิป');
  let tx:string|null=null,code='UNKNOWN';
  try{
-  const reply=await post({type:'gtopup',pay_to_company:s.code,pay_to_amount:amount.toFixed(2),pay_to_ref1:reference,dest_ref:dest,resp_url:callback});
+  const reply=await post({type:isGameCard(o.game)?'cashcard':'gtopup',pay_to_company:isGameCard(o.game)?s.code.slice(4):s.code,pay_to_amount:amount.toFixed(2),pay_to_ref1:reference,dest_ref:dest,resp_url:callback});
   code=String(reply.code);
   if(code==='00000'&&/^[1-9]\d{0,24}$/.test(String(reply.transaction_id))&&(typeof reply.transaction_id==='string'||Number.isSafeInteger(reply.transaction_id)))tx=String(reply.transaction_id);
  }catch{ /* No safe automatic retry. */ }
@@ -121,8 +131,13 @@ export async function lookup(id:string,tx?:string){
  const p=new URLSearchParams(answer.output);
  if(['transaction_id','dest_ref','status'].some(k=>p.getAll(k).length!==1)||p.get('transaction_id')!==transaction||p.get('dest_ref')!==job.dest_ref||!['2','4'].includes(p.get('status')||''))throw new ProviderError('ผลไม่ตรงกับเลขอ้างอิง หรือยังไม่ยืนยันผล');
  const ok=p.get('status')==='2';
+ const order=await db.prepare('SELECT game FROM beka.orders WHERE id=?').bind(id).first<{game:number}>();
+ const card=ok&&order&&isGameCard(order.game);
+ const refs=['cashcard_ref1','cashcard_ref2'].map(k=>{const items=p.getAll(k);if(items.length>1)throw new ProviderError('ผลบัตรซ้ำ');const v=(items[0]||'').trim();return /^(null|undefined|-)$/i.test(v)?'':v});
+ if(card&&(!refs.join('')||refs.join('').length>2000))throw new ProviderError('รอรหัสบัตรจากผู้ให้บริการ กรุณาตรวจผลอีกครั้ง ห้ามซื้อซ้ำ');
  await db.batch([
   db.prepare("UPDATE beka.wepay_jobs SET transaction_id=?,state=?,modified=?,code=? WHERE order_id=? AND state IN ('pending','review','sending') AND (transaction_id IS NULL OR transaction_id=?)").bind(transaction,ok?'success':'failed',now(),p.get('status'),id,transaction),
+  ...(card?[db.prepare("INSERT INTO beka.game_card_delivery(order_id,transaction_id,ref1,ref2) SELECT order_id,transaction_id,?,? FROM beka.wepay_jobs WHERE order_id=? AND transaction_id=? AND state='success' ON CONFLICT(order_id) DO NOTHING").bind(refs[0],refs[1],id,transaction)]:[]),
   db.prepare("UPDATE beka.orders SET status=? WHERE id=? AND EXISTS (SELECT 1 FROM beka.wepay_jobs WHERE order_id=? AND state=? AND transaction_id=?)").bind(ok?2:4,id,id,ok?'success':'failed',transaction)
  ]);
  return {ok:true};
