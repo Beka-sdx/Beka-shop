@@ -72,6 +72,7 @@ export async function dashboard({owner,admin,signed}:Identity,q:URLSearchParams)
   return json({members:members.slice(0,15),more:members.length>15})
  }
  if(!staff){where.push('o.owner=?');args.push(owner)}
+ if(staff)where.push('(o.game<>8901 OR (o.status IN (1,2) AND EXISTS (SELECT 1 FROM beka.beka_receipts br WHERE br.order_id=o.id AND br.price=o.price)))');
  if(filter!==''){
   if(!steps.some((_,i)=>String(i)===filter))return fail('ไม่พบสถานะรายการ');
   where.push('o.status=?');args.push(Number(filter))
@@ -87,13 +88,13 @@ export async function dashboard({owner,admin,signed}:Identity,q:URLSearchParams)
  }
  const fields=staff?',m.nickname,m.code AS member,o.provider_amount,o.provider_company,w.state,w.transaction_id,w.code,w.dest_ref':'';
  const joins=staff?' LEFT JOIN beka.members m ON m.owner=o.owner LEFT JOIN beka.wepay_jobs w ON w.order_id=o.id ':'';
- const sql='SELECT o.id,o.created,o.game,o.uid,o.region,o.item,o.price,o.status,o.demo'+fields+' FROM beka.orders o '+joins+(where.length?' WHERE '+where.join(' AND '):'')+' ORDER BY o.created DESC,o.id LIMIT 16 OFFSET ?';
+ const sql='SELECT o.id,o.created,o.game,o.uid,o.region,o.item,o.price,o.status,o.demo'+fields+' FROM beka.orders o '+joins+(where.length?' WHERE '+where.join(' AND '):'')+' ORDER BY '+(staff?'CASE WHEN o.game=8901 AND o.status=1 THEN 0 ELSE 1 END, ':'')+'o.created DESC,o.id LIMIT 16 OFFSET ?';
  const stats=`SELECT count(CASE WHEN demo=0 THEN 1 END) AS total, count(CASE WHEN demo=0 AND status IN (0,1,5) THEN 1 END) AS pending,
   count(CASE WHEN demo=0 AND created>=${midnight} THEN 1 END) AS "todayCount",
   round(coalesce(sum(CASE WHEN demo=0 AND status=2 AND created>=${midnight} THEN price ELSE 0 END),0),2) AS "todaySales",
   count(CASE WHEN demo=0 AND status=5 THEN 1 END) AS review,
   count(CASE WHEN status=2 AND demo=0 THEN 1 END) AS done,round(coalesce(sum(CASE WHEN status=2 AND demo=0 THEN price ELSE 0 END),0),2) AS sales
-  ${staff?',(SELECT count(*) FROM beka.members) AS users':''} FROM beka.orders ${staff?'':'WHERE owner=?'}`;
+  ${staff?',(SELECT count(*) FROM beka.members) AS users':''} FROM beka.orders ${staff?'WHERE game<>8901 OR status IN (1,2)':'WHERE owner=?'}`;
  const [rows,summary]=await Promise.all([db.prepare(sql).bind(...args,offset).all(),(staff?db.prepare(stats):db.prepare(stats).bind(owner)).first()]);
  return json({summary,orders:rows.results.slice(0,15),more:rows.results.length>15})
 }
