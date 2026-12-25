@@ -53,3 +53,12 @@ dialog.member-editor{color:var(--ink);background:white;margin:auto;max-width:min
 .member-editor small{color:#516771}
 .member-editor [role=status]:not(:empty){background:#ebf7f5;padding:12px;border-radius:10px}
 @media(max-width:560px){.member-actions{gap:8px;flex-wrap:wrap}.member-editor .paper{padding:0 14px 18px}}
+.person-id,.member-picture{display:flex;align-items:center;gap:12px}
+.person-id img,.member-picture img{width:40px;height:40px;flex:none;border-radius:50%;object-fit:cover;background:#ecf9f4}
+.member-picture{padding:12px;background:#f3faf7;border-radius:14px}
+.member-picture img{width:78px;height:78px}
+.member-picture>div{min-width:0;flex:1}
+.member-picture input{width:100%;max-width:100%;padding:6px;font-size:.86rem}
+.member-picture button{color:#00684f;font-size:.92rem;padding:6px 8px 0 0}
+.member-picture small{display:block}
+@media(max-width:480px){.member-picture{flex-direction:column;align-items:flex-start}.member-picture>div{width:100%}.person-id{gap:6px}.person-id img{width:32px;height:32px}}

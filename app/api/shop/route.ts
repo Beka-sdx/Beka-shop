@@ -41,6 +41,12 @@ async function settings(feed?:{entries:ReturnType<typeof normalizeFeed>,stale?:b
 export const GET = database(handleGET);
 async function handleGET(req:Request){
  const identity=ident(req),{owner,admin}=identity;const query=new URL(req.url).searchParams;
+ if(query.has('gameGuide')){
+  const code=query.get('gameGuide')!;
+  if(!/^[A-Za-z0-9_-]{1,48}$/.test(code)||code.startsWith('PIN_'))return fail();
+  const raw=await db.prepare('SELECT value FROM beka.shop_settings WHERE id=?').bind('guide-v1-'+code).first<string>('value');
+  return json(raw?JSON.parse(raw):{text:'',image:'',revision:''});
+ }
  if(query.has('gameIcons')){
   const {results}=await db.prepare("SELECT id,left(value,36) AS version FROM beka.shop_settings WHERE id LIKE 'icon-v1-%'").all();
   const prices=await db.prepare("SELECT value FROM beka.shop_settings WHERE id='roblox-prices-v1'").first<string>('value');
@@ -82,6 +88,25 @@ async function handlePOST(req:Request){
  let p;try{p=JSON.parse(raw)}catch{return fail()}
  if(!p||typeof p!=='object')return fail();
  if(['member_profile','member_auth','member_email','member_password'].includes(p.action))return editMember(req,identity,p);
+ if(p.action==='save_guide'){
+  if(!admin||identity.owner!=='user-'+env.SHOP_OWNER_ID||req.headers.get('origin')!==new URL(req.url).origin)return fail('เฉพาะเจ้าของร้าน',403);
+  const {code,text,image,revision}=p;
+  if(typeof code!=='string'||!/^[A-Za-z0-9_-]{1,48}$/.test(code)||code.startsWith('PIN_')||
+     typeof text!=='string'||text.length>2000||typeof revision!=='string'||typeof image!=='string'||image.length>160000)return fail();
+  if(code!=='ROBLOX-USERNAME'&&!games.some(g=>service(g.id)?.code===code)){
+   const feed=await (await partnerCatalog()).json() as {entries?:{code:string}[]};
+   if(!feed.entries?.some(e=>e.code===code))return fail('ไม่พบเกม');
+  }
+  if(image){
+   if(!/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(image))return fail('รูปไม่ถูกต้อง');
+   try{if(!atob(image.slice(23)).endsWith('\xff\xd9'))return fail()}catch{return fail()}
+  }
+  const key='guide-v1-'+code,guide={text:text.trim(),image,revision:crypto.randomUUID()};
+  const result=revision
+   ?await db.prepare("UPDATE beka.shop_settings SET value=? WHERE id=? AND value::jsonb->>'revision'=?").bind(JSON.stringify(guide),key,revision).run()
+   :await db.prepare("INSERT INTO beka.shop_settings(id,value) VALUES (?,?) ON CONFLICT(id) DO NOTHING").bind(key,JSON.stringify(guide)).run();
+  return result.meta.changes?json({guide}):fail('คู่มือถูกแก้ไขจากหน้าต่างอื่น กรุณาเปิดเกมใหม่',409);
+ }
  if(p.action==='shop_layout'){
   if(!admin||req.headers.get('origin')!==new URL(req.url).origin)return fail('เฉพาะแอดมิน',403);
   if(!Array.isArray(p.rows)||p.rows.length>500||typeof p.revision!=='string')return fail();

@@ -1,4 +1,5 @@
 "use client";
+import {IdGuide} from './id-guide';
 import {arrange,LayoutEditor,type ShopLayout} from './shop-layout';
 import {GameIcon,IconVersions} from './game-icon';
 import {useState,useEffect,useRef,type ReactNode} from 'react';
@@ -31,7 +32,7 @@ async function request(path='',data?:unknown){
  try{const prior=localStorage.getItem('beka-device');if(prior)key=prior;else localStorage.setItem('beka-device',key)}catch{}
  const res=await fetch('/api/shop'+path,{method:data?'POST':'GET',body:data?JSON.stringify(data):undefined,headers:{'content-type':'application/json','x-beka-client':key},cache:'no-store'});
  if(!res.headers.get("content-type")?.includes('json'))throw Error('เชื่อมต่อร้านไม่สำเร็จ กรุณาลองอีกครั้ง');
- const value=await res.json() as Result & {layout:ShopLayout,roblox:RobloxPack[],icons:Record<string,string>,iconVersion:string,cardRefs?:string[],payment:BankInfo,signed:boolean,orders:Order[],order:Order,options:Options,admin:boolean,error?:string,provider?:Connection,notice?:string,balance:number,amounts:number[]};if(!res.ok)throw Error(value.error||'ทำรายการไม่ได้ กรุณาลองอีกครั้ง');return value;
+ const value=await res.json() as Result & {guide:{text:string,image:string,revision:string},layout:ShopLayout,roblox:RobloxPack[],icons:Record<string,string>,iconVersion:string,cardRefs?:string[],payment:BankInfo,signed:boolean,orders:Order[],order:Order,options:Options,admin:boolean,error?:string,provider?:Connection,notice?:string,balance:number,amounts:number[]};if(!res.ok)throw Error(value.error||'ทำรายการไม่ได้ กรุณาลองอีกครั้ง');return value;
 }
 const shopMenu=[['ภาพรวม',Home],['บัญชีรับเงินและ QR',QrCode],['Slip2Go',ReceiptText],['wePAY',Wallet],['เกมและบัตรเงินสด',Gamepad2],['LINE OA',MessageCircle],['Roblox',Coins],['จัดหน้าร้าน',LayoutDashboard]] as const;
 function Dialog({close,title,children,wide}:{wide?:boolean,close:()=>void,title:string,children:ReactNode}){
@@ -250,6 +251,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  {view==='catalog'&&(chosen?<>
  <div className="wp-head"><GameIcon id={chosen.id} code={chosen.code}/><div><h3>{chosen.name}</h3><small>{chosen.code===robloxCode?'Robux':isGameCard(chosen.id)?'บัตรดิจิทัล':chosen.code}</small></div></div>
 
+ {!isGameCard(chosen.id)&&<IdGuide key={chosen.code} id={chosen.id} code={chosen.code}/>}
  {chosen.code===robloxCode?<RobloxQuote key={JSON.stringify(roblox)} line={opt.line} packs={roblox||[]}/>:isGameCard(chosen.id)&&!chosen.items.length?<p className="note">ยังไม่เปิดขายบัตรนี้</p>: <p className="note" role="status">{feedError?'กำลังอัปเดตราคา กรุณาลองใหม่อีกครั้ง':isGameCard(chosen.id)?(chosen.items.some(x=>x.active)?'ร้านปิดขายบัตรนี้ชั่วคราว':'บัตรหมดทุกมูลค่า กรุณาลองใหม่ภายหลัง'):chosen.code==='KUROKOBSR'?'รอยืนยันรูปแบบ UID':chosen.items.every(x=>!x.amount)?'รออัปเดตราคาแพ็กเกจ':'เกมนี้ปิดให้บริการชั่วคราว'}</p>}
  <button type="button" className="btn soft wide" onClick={()=>go(null)}>{isGameCard(chosen.id)?'เลือกบัตรอื่น':'เลือกเกมอื่น'}</button>
 
@@ -262,6 +264,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  {view==='select'&&<form onSubmit={e=>{e.preventDefault();if(!validReference(game,uid,region))return E('ตรวจสอบ '+game.label+(region?' และ'+extra(game.id):'')+' ให้ตรงกับข้อมูลในเกม');if(!selected||!showPrice(index))return E('กรุณาเลือกแพ็กเกจ');go('review')}}>
  <div className="selectedGame"><GameIcon id={game.id}/><div><h3>{game.name}</h3><p>{game.category}</p></div></div>
  {isGameCard(game.id)?<p className="note">บัตรดิจิทัลสำหรับนำรหัสไปใช้งานเอง เมื่อสำเร็จ เปิดดูรหัสได้ใน “รายการของฉัน”</p>:<>
+ <IdGuide key={game.id} id={game.id}/>
  {known&&<button className="btn soft savedplayer" type="button" onClick={()=>{U(known.uid);R(known.region);E('')}}>ใช้ไอดีที่บันทึก · {known.uid} {known.region}</button>}
  <div className="fields"><label>{game.label}<input required value={uid} inputMode={game.id>=100||game.label==='Player Tag'?'text':'numeric'} maxLength={40} onChange={e=>U(e.target.value.trimStart())} placeholder={'กรอก '+game.label}/></label>
  {secondField(game.id)?<label>{extra(game.id)}<input required inputMode={game.id===4?"numeric":"text"} maxLength={20} value={region} onChange={e=>R(e.target.value.trim())} placeholder={"กรอก "+extra(game.id)}/></label>:game.regions.length>0&&<label>เซิร์ฟเวอร์<select required value={region} onChange={e=>R(e.target.value)}><option value="">เลือกเซิร์ฟเวอร์</option>{game.regions.map(z=><option key={z}>{z}</option>)}</select></label>}</div>
@@ -360,6 +363,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
   iconRevision.current++;
   setIcons(previous=>({...previous,[selectedEntry.code]:version}));
  }}/>}
+ {selectedEntry&&!isGameCard(selectedEntry.id)&&<IdGuide key={'guide-'+selectedEntry.code} code={selectedEntry.code} id={selectedEntry.id} save={async draft=>(await request('',{action:'save_guide',code:selectedEntry.code,...draft})).guide}/>}
  {selectedEntry?.code===robloxCode?<button className="btn soft wide" onClick={()=>setPane(6)}>ตั้งราคา Roblox</button>:selectedEntry&&isGameCard(selectedEntry.id)&&!selectedEntry.items.length?<p className="note">ยังไม่มีแพ็กเกจจากระบบร้าน · ยังไม่เปิดขาย</p>:selectedEntry&&<section className="partner"  style={{minWidth:0,overflowWrap:'anywhere'}}>
  <b>{selectedEntry.name} · {selectedEntry.code}</b>
  <p>แพ็กเกจ wePAY {selectedEntry.items.length} รายการ · ให้บริการ {selectedEntry.items.filter(x=>x.active).length} รายการ</p>
@@ -374,6 +378,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
   const {layout:next}=await request('',{action:'shop_layout',...draft});
   iconRevision.current++;setLayout(next);return next;
  }}/>:<p>กำลังโหลดข้อมูลหน้าร้าน…</p>)}
+ {pane===6&&<IdGuide key="roblox-guide" code={robloxCode} id={feedId(robloxCode)} save={async draft=>(await request('',{action:'save_guide',code:robloxCode,...draft})).guide}/>}
  {pane===6&&(roblox?<RobloxPrices initialRows={roblox} onSave={packs=>{iconRevision.current++;setRoblox(packs)}}/>:<p>กำลังโหลดราคา Roblox…</p>)}
  {pane===5&&<section className="partner"> <label>LINE OA ID<input value={newLine} onChange={e=>L(e.target.value)} placeholder="@999zgyar"/></label><button type="button" className="btn soft wide" disabled={busy} onClick={()=>saveSettings()}>บันทึก LINE OA</button></section>}
  {saved&&<p className="note"><CircleCheck/>บันทึกการตั้งค่าแล้ว</p>}

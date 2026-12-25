@@ -196,3 +196,15 @@ dialog.shop-settings{width:min(1200px,94vw);max-width:none;margin:auto;color:#10
  .layout-tools button,.shop-settings .layout-tools .btn.primary{font-size:.84rem;padding:6px 8px;min-height:36px}
 }
 @media(max-height:550px){.layout-tools{position:static}}
+
+.id-guide{border:1px solid #c2e6dc;border-radius:14px;margin:14px 0;overflow:hidden;background:white}
+.id-guide .guide-toggle{width:100%;justify-content:flex-start;padding:12px 14px;background:#eefbf6;color:#00694e;font-weight:500;text-align:left}
+.guide-toggle span{margin-left:auto;font-size:1.25rem}
+.guide-content{padding:14px;overflow-wrap:anywhere}
+.guide-content .guide-copy{white-space:pre-wrap;line-height:1.75;padding:0}
+.guide-content img{display:block;width:auto;max-width:100%;height:auto;border-radius:10px;margin:12px auto 0}
+.guide-content textarea{display:block;margin-top:6px;width:100%;resize:vertical;padding:12px;font:inherit;border:1px solid #cedbd7;border-radius:10px}
+.guide-content input{width:100%;min-width:0}
+.guide-content h4{padding:14px 0 6px;font-size:1rem}
+.guide-actions{display:flex;flex-wrap:wrap;gap:14px;margin:12px 0;align-items:center}
+.guide-content [role=status]:not(:empty){margin-top:10px;color:#006345}

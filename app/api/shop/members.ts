@@ -63,7 +63,7 @@ export async function dashboard({owner,admin,signed}:Identity,q:URLSearchParams)
    if(!['0','1'].includes(filter))return fail('ไม่พบสถานะสมาชิก');
    where.push('m.paused=?');args.push(Number(filter))
   }
-  const query=`SELECT m.code,m.nickname,m.joined,m.paused,h.value::jsonb->>m.code AS username,
+  const query=`SELECT m.code,m.nickname,m.avatar,m.joined,m.paused,h.value::jsonb->>m.code AS username,
    (SELECT count(*) FROM beka.orders WHERE owner=m.owner AND demo=0) AS orders,
    (SELECT max(created) FROM beka.orders WHERE owner=m.owner AND demo=0) AS last_order,
    (SELECT round(coalesce(sum(price),0),2) FROM beka.orders WHERE owner=m.owner AND status=2 AND demo=0) AS spent

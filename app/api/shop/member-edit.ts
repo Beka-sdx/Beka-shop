@@ -10,6 +10,11 @@ export async function editMember(req:Request,identity:{owner:string,admin:boolea
  const member=await db.prepare('SELECT owner,nickname FROM beka.members WHERE code=?').bind(p.code).first<{owner:string,nickname:string}>();
  if(!member)return fail('ไม่พบสมาชิก',404);
  if(p.action==='member_profile'){
+  const avatar=p.avatar;
+  if(avatar!==undefined&&avatar!==null){
+   if(typeof avatar!=='string'||avatar.length<100||avatar.length>100000||!/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(avatar))return fail('กรุณาเลือกรูปโปรไฟล์ใหม่');
+   try{if(!atob(avatar.slice(23)).endsWith('\xff\xd9'))return fail('รูปไม่ถูกต้อง')}catch{return fail('รูปไม่ถูกต้อง')}
+  }
   const nickname=typeof p.nickname==='string'?p.nickname.trim():'';
   if(!nickname||nickname.length>32||/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(nickname))return fail('กรอกชื่อที่แสดง 1–32 ตัวอักษร');
   if(typeof p.username!=='string'||(p.username&&!/^[a-zA-Z0-9_]{3,32}$/.test(p.username)))return fail('Username ต้องเป็นภาษาอังกฤษ ตัวเลข หรือ _ ยาว 3–32 ตัว');
@@ -24,8 +29,8 @@ export async function editMember(req:Request,identity:{owner:string,admin:boolea
    ), handles AS (
     INSERT INTO beka.shop_settings AS s(id,value) SELECT 'member-handles-v1',? FROM target WHERE true
     ON CONFLICT(id) DO UPDATE SET value=excluded.value WHERE s.value=? RETURNING id
-   ) UPDATE beka.members SET nickname=? WHERE owner IN (SELECT owner FROM target) AND EXISTS(SELECT 1 FROM handles) RETURNING code`)
-   .bind(p.code,member.nickname,JSON.stringify(names),raw??null,nickname).first();
+   ) UPDATE beka.members SET nickname=?,avatar=CASE WHEN ?::int=1 THEN ?::text ELSE avatar END WHERE owner IN (SELECT owner FROM target) AND EXISTS(SELECT 1 FROM handles) RETURNING code`)
+   .bind(p.code,member.nickname,JSON.stringify(names),raw??null,nickname,Number(avatar!==undefined),typeof avatar==="string"?avatar:null).first();
   return result?reply({ok:true}):fail('ข้อมูลเปลี่ยนแปลงแล้ว กรุณาโหลดใหม่',409);
  }
  if(member.owner===identity.owner)return fail('บัญชีเจ้าของร้านผูกกับการตั้งค่าสิทธิ์ จึงเปลี่ยนข้อมูลเข้าสู่ระบบที่นี่ไม่ได้',403);
@@ -66,3 +71,4 @@ export async function editMember(req:Request,identity:{owner:string,admin:boolea
   return fail('เชื่อมต่อ Supabase Auth ไม่สำเร็จ กรุณาตรวจสอบการตั้งค่า Worker',503);
  }
 }
+
