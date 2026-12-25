@@ -19,7 +19,7 @@ const questions=[
  ['ใส่ไอดีผิดต้องทำอย่างไร','เปิดรายการของฉัน เลือกรายการที่ยังไม่ได้โอนเงิน แล้วยกเลิกเพื่อทำรายการใหม่ ถ้าเริ่มดำเนินการแล้ว ให้ติดต่อร้านทาง LINE ทันทีพร้อมเลขรายการ'],
  ['ดูสถานะการเติมเกมได้ที่ไหน','เข้าสู่ระบบด้วยบัญชีเดิม เปิดบัญชีของฉัน แล้วเลือกประวัติการเติม กดรีเฟรชเพื่อดูสถานะล่าสุด หากพบปัญหาให้ส่งเลขรายการทาง LINE']
 ];
-function message(o:Order){return [o.demo?'รายการตัวอย่าง':'รายการเติมเกม',o.id,byId(o.game).name,o.item,byId(o.game).label+' '+o.uid,o.region&&(extra(o.game)+' ')+o.region,!o.demo&&'ราคา '+money(o.price)].filter(Boolean).join('\n')}
+function message(o:Order){return [o.demo?'รายการตัวอย่าง':'รายการเติมเกม',o.id,byId(o.game).name,packLabel(o.item),byId(o.game).label+' '+o.uid,o.region&&(extra(o.game)+' ')+o.region,!o.demo&&'ราคา '+money(o.price)].filter(Boolean).join('\n')}
 const link=(s:string)=>s===initial.line?'https://lin.ee/q1OoHBB':'https://line.me/R/ti/p/'+encodeURIComponent(s);
 
 const normal=(s:string)=>s.toLowerCase().replace(/[\s:.-]/g,'');
@@ -119,6 +119,8 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  const chosen=allGames.find(c=>c.code===browseCode);
  const orderable=allGames.find(c=>c.id===game.id);
  const showPrice=(k:number)=>!feedError&&orderable?.items.some(x=>x.index===k&&x.active);
+ const visiblePacks=items.map((it,k)=>({it,k,group:packageGroup(it.title)})).filter(({k})=>showPrice(k));
+ const groups=packageTypes.map(name=>({name,rows:visiblePacks.filter(row=>row.group===name)})).filter(group=>group.rows.length);
  const visible=allGames.filter(g=>(!tab||(tab===1?g.id<6:fav.includes(g.id)))&&(!cat||g.category===cat)&&normal(g.name+' '+g.alias).includes(normal(q)));
  const go=(v:Panel|null)=>{V(v);E('');CopyDone(false);Saved(false)};
  function setup(){request().then(async v=>{const profile=v.me||(v.signed?(await request('',{action:'join'})).me:null);MeState(profile);O(v.options);setSalesOpen(v.salesOpen===true);A(v.admin);if(v.provider){Provider(v.provider);if(new URLSearchParams(location.search).has('wepay'))openLink(v.provider)}Ready(true);E('')}).catch(()=>E('โหลดข้อมูลร้านไม่ได้ กรุณาลองใหม่'))}
@@ -136,7 +138,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  const known=me?.players.find(a=>a.game===game.id);
  async function run(fn:()=>Promise<void>){if(busy)return;B(true);E('');try{await fn()}catch(e){E(e instanceof Error?e.message:'กรุณาลองอีกครั้ง')}finally{B(false)}}
  function orders(staffMode=false){Staff(staffMode);H([]);Query('');go(staffMode?'manage':'history');run(async()=>{H((await request(staffMode?'?history&manage':'?history')).orders)})}
- function save(){if(!selected||!showPrice(index))return;run(async()=>{const result=await request('',{action:'order',game:game.id,uid,region,index,item:selected.title,price:selected.price,demo:!isLive});refreshHub();D(result.order);Staff(false);go('receipt')})}
+ function save(){if(!selected||!showPrice(index))return;run(async()=>{const result=await request('',{action:'order',game:game.id,uid,region,index,item:selected.title,providerAmount:selected.amount,price:selected.price,demo:!isLive});refreshHub();D(result.order);Staff(false);go('receipt')})}
  function update(){if(!current)return;run(async()=>{await request('',{action:staff?'update':'cancel',id:current.id,status});refreshHub();D({...current,status});go('receipt')})}
  function manage(){const first=list[0]||games[0];setGameQuery('');setAdminCode(service(first.id)?.code||'');L(opt.line);go('setup')}
  function saveSettings(code?:string){run(async()=>{const v=await request('',{action:'settings',options:{line:newLine.trim()||initial.line,code,paused:code?!isPaused(code):undefined}});O(v.options);Saved(true);refreshCatalog(n=>n+1)})}
@@ -165,7 +167,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
   })
  }
  const titles={catalog:'สถานะเกม',relay:'เชื่อมต่อ wePAY',pay:'ยืนยันการใช้เครดิต wePAY',guide:'วิธีเติมเกม',help:'คำถามที่พบบ่อย',select:'เติมเกม',review:'ตรวจสอบรายการ',history:'รายการของฉัน',receipt:'รายละเอียดรายการ',menu:'เมนู',setup:'ตั้งค่าร้าน',manage:'จัดการออเดอร์',cancel:'ยืนยันการยกเลิก',confirm:'ยืนยันสถานะ'};
- const details=(g:Game,id:string,zone:string,item:string,price:number,demo:boolean)=><div className="details"><div className="selectedGame"><img src={g.id>=100?'/mascot.webp':'/games/'+g.id+'.webp'} alt=""/><div><b>{g.name}</b><p>{item}</p></div></div><div>{g.label}<b>{id}</b></div>{zone&&<div>{extra(g.id)}<b>{zone}</b></div>}<div>{demo?'ราคาตัวอย่าง':'ยอดรวม'}<strong>{money(price)}</strong></div></div>;
+ const details=(g:Game,id:string,zone:string,item:string,price:number,demo:boolean)=><div className="details"><div className="selectedGame"><img src={g.id>=100?'/mascot.webp':'/games/'+g.id+'.webp'} alt=""/><div><b>{g.name}</b><p>{packLabel(item)}</p></div></div><div>{g.label}<b>{id}</b></div>{zone&&<div>{extra(g.id)}<b>{zone}</b></div>}<div>{demo?'ราคาตัวอย่าง':'ยอดรวม'}<strong>{money(price)}</strong></div></div>;
  const reset=()=>{T(0);Q('');C('')};
  return <>
  <style>{navigationStyles}</style>
@@ -228,7 +230,10 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  <div className="fields"><label>{game.label}<input required value={uid} inputMode={game.id>=100||game.label==='Player Tag'?'text':'numeric'} maxLength={40} onChange={e=>U(e.target.value.trimStart())} placeholder={'กรอก '+game.label}/></label>
  {secondField(game.id)?<label>{extra(game.id)}<input required inputMode={game.id===4?"numeric":"text"} maxLength={20} value={region} onChange={e=>R(e.target.value.trim())} placeholder={"กรอก "+extra(game.id)}/></label>:game.regions.length>0&&<label>เซิร์ฟเวอร์<select required value={region} onChange={e=>R(e.target.value)}><option value="">เลือกเซิร์ฟเวอร์</option>{game.regions.map(z=><option key={z}>{z}</option>)}</select></label>}</div>
  <p className="idhelp">{idHint(game.id)}</p><h3>เลือกแพ็กเกจ</h3>
- <div className="packs">{items.map((it,k)=>showPrice(k)&&<button key={k} type="button" aria-pressed={!!selected&&index===k} onClick={()=>{setQuote(token(it));I(k);E('')}}>{it.title}<strong>{money(it.price)}</strong>{!!selected&&index===k&&<Check size={16}/>}</button>)}</div>
+ {groups.map(({name,rows})=><div key={name}>
+  {(groups.length>1||name!==packageTypes[0])&&<h4 style={{margin:'16px 0 10px',fontSize:15,color:'#00694f',borderLeft:'4px solid #00b886',paddingLeft:9}}>{name}</h4>}
+  <div className="packs">{rows.map(({it,k})=><button key={k} style={rows.length===1?{gridColumn:'1 / -1'}:undefined} type="button" aria-pressed={!!selected&&index===k} onClick={()=>{setQuote(token(it));I(k);E('')}}>{packLabel(it.title)}<strong>{money(it.price)}</strong>{!!selected&&index===k&&<Check size={16}/>}</button>)}</div>
+ </div>)}
  {(!orderable||!items.some((_,k)=>showPrice(k)))&&<p className="note"><Info/>ยังไม่มีแพ็กเกจที่เปิดขาย กรุณาเลือกเกมอื่นหรือลองใหม่อีกครั้ง</p>}
  {!salesOpen||!isLive?<p className="note">ยังไม่เปิดรับชำระเงิน</p>:ready&&!me?<button type="button" onClick={()=>openMember()} className="btn primary wide">เข้าสู่ระบบเพื่อสั่งซื้อ</button>:me?.paused?<p className="error">บัญชีนี้ถูกพักการสั่งซื้อ กรุณาติดต่อร้านทาง LINE</p>:<button disabled={!ready||!selected||!showPrice(index)} className="btn primary wide">ตรวจสอบรายการ {selected&&money(selected.price)}</button>}</form>}
  {view==='review'&&(!selected||!showPrice(index))&&<><p className="note">ราคาเปลี่ยนหรือแพ็กเกจปิดให้บริการ กรุณาเลือกใหม่ก่อนยืนยัน</p><button className="btn soft wide" onClick={()=>go('select')}>เลือกแพ็กเกจใหม่</button></>}
@@ -305,7 +310,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  <p>{isPaused(selectedEntry.code)?'ร้านพักขายเกมนี้':!selectedEntry.items.some(x=>x.active)?'รอ wePAY เปิดแพ็กเกจที่มีราคา':!canEdit(selectedEntry)?'รอตรวจสอบรูปแบบไอดีและเซิร์ฟเวอร์':feedError?'กำลังเชื่อมต่อ wePAY ใหม่':'ราคาและสถานะตาม wePAY'}</p>
  {selectedEntry.original&&<button type="button" className="btn soft wide" disabled={busy} onClick={()=>saveSettings(selectedEntry.code)}>{isPaused(selectedEntry.code)?'กลับไปขายตาม wePAY':'พักขายเกมนี้'}</button>}
  <details key={selectedEntry.code} open><summary>ราคาและสถานะจาก wePAY</summary><div style={{maxHeight:300,overflowY:'auto'}}>
- {selectedEntry.items.map((x,i)=><div className="row" key={i} style={{borderBottom:'1px solid #dbeae6',padding:'9px 0',gap:12}}><div style={{minWidth:0}}>{x.title||selectedEntry.name}<br/><small>{!x.active?'งดให้บริการ':!x.reviewed?'รอตรวจสอบแพ็กเกจ':x.index>=0?'ราคาขาย '+money(x.price):'ยังไม่เปิดขาย'}</small></div><b style={{whiteSpace:'nowrap'}}>{money(x.amount)}</b></div>)}
+ {selectedEntry.items.map((x,i)=><div className="row" key={i} style={{borderBottom:'1px solid #dbeae6',padding:'9px 0',gap:12}}><div style={{minWidth:0}}>{packLabel(x.title||selectedEntry.name)}<br/><small>{!x.active?'งดให้บริการ':!x.reviewed?'รอตรวจสอบแพ็กเกจ':x.index>=0?'ราคาขาย '+money(x.price):'ยังไม่เปิดขาย'}</small></div><b style={{whiteSpace:'nowrap'}}>{money(x.index>=0?x.price:x.amount)}</b></div>)}
  {!selectedEntry.items.length&&<p>ไม่มีแพ็กเกจจาก wePAY</p>}</div></details></section>}
  {saved&&<p className="note"><CircleCheck/>บันทึกการตั้งค่าแล้ว</p>}</>}
 
@@ -523,13 +528,24 @@ type FeedRow={code:string,name:string,servers:string[],items:PriceRow[]};
 type FeedData={time:number,entries:FeedRow[],options?:Options,stale?:boolean};
 const types:Record<string,string>={MOBA:'LOL WILDRIFT HOKINGS','FPS':'RAINBOW6 DELTAFORCE GRN-DTF VALORANT-D BLOODSTRK UNDAWN OVERWATCH2 MARVEL-RV SAUSAGE','กลยุทธ์':'TFTACTICS MAGICCHESS WHITEOUTSV LOR','แคชชวล':'ZEPETO BIGOLIVE LDSPACE SUPERSUS HAIKYUFH KUROKOBSR FIFA-M RCMASTER','ผจญภัย':'MONSTERHO WWM GANGSTARMC METALSLUG ANIIMO PTPLANET'};
 function feedId(code:string){let id=1;for(const c of code)id=(Math.imul(id,31)+c.charCodeAt(0))>>>0;return 1000+id}
+const packageTypes=['เติมปกติ','รายสัปดาห์','รายเดือน','พาสและบัตรสมาชิก','แพ็กเกจพิเศษ'];
+function packageGroup(title:string){
+ if(/weekly|รายสัปดาห์|\b7\s*วัน/i.test(title))return packageTypes[1];
+ if(/monthly|รายเดือน|\b30\s*วัน|lunite subscription|พรแห่งดวงจันทร์|express supply pass|inter-knot membership/i.test(title))return packageTypes[2];
+ if(/pass|พาส|บัตร|membership|subscription|สมาชิก|\bcard\b/i.test(title))return packageTypes[3];
+ if(/bundle|แพ็ก|แพ็ค|\bpack|พิเศษ/i.test(title))return packageTypes[4];
+ return packageTypes[0];
+}
+function packLabel(title:string){
+ return title.replace(/(?:฿\s*[\d,]+(?:\.\d+)?|[\d,]+(?:\.\d+)?\s*บาท)/g,' ').replace(/^\s*ได้รับ\s*/,'').replace(/\s+/g,' ').trim()||title;
+}
 function productCard(entry:FeedRow,options:Options){
  const original=games.find(g=>service(g.id)?.code===entry.code);
  const id=original?.id??feedId(entry.code);
  const category=original?.category||Object.keys(types).find(t=>types[t].split(' ').includes(entry.code))||'RPG';
  const items=entry.items.map(item=>{
   const index=original&&item.reviewed&&item.active?options.offers[id]?.findIndex(row=>row.amount===item.amount)??-1:-1;
-  const price=item.amount;
+  const price=index<0?Math.round(item.amount):options.offers[id][index].price;
   return {...item,index,price};
  }).sort((a,b)=>Number(b.active)-Number(a.active)||a.price-b.price);
  return {...entry,id,category,alias:[entry.code,original?.alias,original?.name].join(' '),original,items,lowest:items.find(x=>x.active&&x.index>=0)?.price};
