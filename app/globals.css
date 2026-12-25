@@ -161,3 +161,7 @@ dialog.shop-settings{width:min(1200px,94vw);max-width:none;margin:auto;color:#10
 .game-editor small{color:#506478}
 .game-editor .row{justify-content:flex-start;gap:8px;margin:10px 0 0}
 @media(max-width:540px){.game-editor{align-items:flex-start;flex-direction:column;gap:10px}}
+.roblox-quote{display:grid;gap:12px;margin-bottom:16px}
+.roblox-quote .quote-check input[type=checkbox]{width:18px;height:18px;vertical-align:middle;accent-color:var(--sea);margin:0 6px 0 0}
+.roblox-quote small{color:var(--muted)}
+.roblox-quote [role=alert]{color:#aa2525}

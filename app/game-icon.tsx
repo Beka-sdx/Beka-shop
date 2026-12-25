@@ -7,7 +7,7 @@ export function GameIcon({id,code,loading}:{id:number,code?:string,loading?:'laz
  const key=code||service(id)?.code||'';
  const version=useContext(IconVersions)[key];
  const custom=version?'/api/shop?gameIcon='+encodeURIComponent(key)+'&v='+version:'';
- const original=id>=9000&&id<10000?'/mascot.webp':'/games/'+(id>=1000?encodeURIComponent(key):id)+'.webp';
+ const original='/games/'+(id>=1000&&!key.startsWith('PIN_')?encodeURIComponent(key):id)+'.webp';
  const [failed,setFailed]=useState('');
  const src=custom&&failed!==custom?custom:original;
  return <img loading={loading} alt="" src={src} onError={e=>{

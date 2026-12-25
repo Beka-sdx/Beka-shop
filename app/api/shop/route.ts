@@ -81,8 +81,8 @@ async function handlePOST(req:Request){
  if(p.action==='game_icon'){
   if(!admin||req.headers.get('origin')!==new URL(req.url).origin)return fail('เฉพาะแอดมิน',403);
   const {code,image}=p;
-  if(typeof code!=='string'||!/^[A-Za-z0-9_-]{1,48}$/.test(code)||code.startsWith('PIN_'))return fail();
-  if(!games.some(g=>service(g.id)?.code===code)){
+  if(typeof code!=='string'||!/^[A-Za-z0-9_-]{1,48}$/.test(code))return fail();
+  if(code!=='ROBLOX-USERNAME'&&!games.some(g=>service(g.id)?.code===code)){
    const feed=await (await partnerCatalog()).json() as {entries?:{code:string}[]};
    if(!feed.entries?.some(e=>e.code===code))return fail('ไม่พบเกม');
   }
