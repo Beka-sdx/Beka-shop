@@ -155,3 +155,9 @@ dialog.shop-settings{width:min(1200px,94vw);max-width:none;margin:auto;color:#10
 .pick-status{background:#edf2f5;color:#465665;padding:3px 9px;border-radius:12px;font-size:.82rem;max-width:34%}
 .pick-status.selling{background:#d6f8e5;color:#006543}
 @media(max-width:520px){.product-picker button{gap:7px;padding:8px 5px;font-size:.92rem}.pick-status{padding:3px 5px;font-size:.75rem}.product-picker img,.pick-art{width:34px;height:34px}}
+.game-editor{display:flex;align-items:center;gap:18px;border:1px solid #cddedb;border-radius:16px;padding:16px;margin:16px 0}
+.game-editor img{width:96px;height:96px;object-fit:cover;border-radius:18px;flex:none}
+.game-editor>div{min-width:0;flex:1}
+.game-editor small{color:#506478}
+.game-editor .row{justify-content:flex-start;gap:8px;margin:10px 0 0}
+@media(max-width:540px){.game-editor{align-items:flex-start;flex-direction:column;gap:10px}}

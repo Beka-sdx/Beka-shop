@@ -1,4 +1,5 @@
 "use client";
+import {GameIcon} from './game-icon';
 import {useEffect,useState,useRef} from 'react';
 import {Users,ReceiptText,LayoutDashboard,Settings2,Gamepad2,UserRound,Search,RefreshCw,LogOut,Wallet,Clock3,CheckCircle2,Store,Trash2,Plus,Save,ShieldCheck,PauseCircle,PlayCircle,ChevronLeft,ChevronRight} from 'lucide-react';
 import {secondField,games,steps,extra,idHint,validReference,type Order,type Game} from './catalog';
@@ -127,7 +128,7 @@ export function Dashboard(p:Props){
  {!!m.paused&&<span className="pill s3">พักการสั่งซื้อ</span>}</div>)}</>:<>
  {!list?.length&&<div className="nocontent"><ReceiptText size={30}/><b>{q||filter?'ไม่พบรายการที่ค้นหา':'ยังไม่มีออเดอร์'}</b>{!q&&!filter&&<a className="btn soft" href="/">ไปหน้าร้าน</a>}</div>}
  {list?.map(o=><button className="record" key={o.id} onClick={()=>p.showOrder(o)}>
- <img src={o.game>=100?'/mascot.webp':'/games/'+o.game+'.webp'} alt=""/><div><b>{gameById(o.game).name}</b><small>{o.id}</small>{staff&&o.member&&<small>{o.nickname} · {o.member}</small>}</div>
+ <GameIcon id={o.game}/><div><b>{gameById(o.game).name}</b><small>{o.id}</small>{staff&&o.member&&<small>{o.nickname} · {o.member}</small>}</div>
  <div className="packinfo"><span>{o.item}</span><small>{date(o.created,true)}</small></div>
  <div className="sum"><b>{amount(o.price)}</b>{!!o.demo&&<small>ตัวอย่าง</small>}</div>
  <span className={'pill s'+o.status}>{steps[o.status]}</span></button>)}</>}
@@ -154,7 +155,7 @@ export function Dashboard(p:Props){
  <button className="btn primary" disabled={saving||!uid||!!(saved&&uid===saved.uid&&region===saved.region)}><Plus size={19}/>บันทึกไอดี</button></form>
  <div className="box records"><h2>ไอดีที่บันทึก ({me.players.length})</h2>
  {!me.players.length&&<p className="nocontent">เก็บได้เกมละ 1 ไอดี</p>}
- {me.players.map(a=>{const g=gameById(a.game);return <div className="playerline" key={a.game}><img src={a.game>=100?'/mascot.webp':'/games/'+a.game+'.webp'} alt=""/><div><b>{g.name}</b><small>{a.uid} {a.region}</small></div>
+ {me.players.map(a=>{const g=gameById(a.game);return <div className="playerline" key={a.game}><GameIcon id={a.game}/><div><b>{g.name}</b><small>{a.uid} {a.region}</small></div>
  <button onClick={()=>{choose(g,a);window.scrollTo({top:0})}}>แก้ไข</button>
  {p.active.some(x=>x.id===g.id)&&<button className="btn soft" onClick={()=>p.select(g,a)}>เติมเกม</button>}
  <button className="icon" aria-label={'ลบไอดี '+g.name} disabled={saving} onClick={()=>{if(confirm('ลบไอดี '+a.uid+' ของ '+g.name+' ออกจากบัญชีนี้?')){if(g.id===game.id)choose(g);change({action:'forget',game:g.id},'ลบไอดีแล้ว')}}}><Trash2 size={18}/></button></div>})}</div></>}

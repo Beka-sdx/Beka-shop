@@ -40,6 +40,19 @@ async function settings(feed?:{entries:ReturnType<typeof normalizeFeed>,stale?:b
 export const GET = database(handleGET);
 async function handleGET(req:Request){
  const identity=ident(req),{owner,admin}=identity;const query=new URL(req.url).searchParams;
+ if(query.has('gameIcons')){
+  const {results}=await db.prepare("SELECT id,left(value,36) AS version FROM beka.shop_settings WHERE id LIKE 'icon-v1-%'").all();
+  return json({icons:Object.fromEntries(results.map(row=>[String(row.id).slice(8),row.version]))});
+ }
+ if(query.has('gameIcon')){
+  const code=query.get('gameIcon')!;
+  if(!/^[A-Za-z0-9_-]{1,48}$/.test(code))return fail();
+  const raw=await db.prepare('SELECT value FROM beka.shop_settings WHERE id=?').bind('icon-v1-'+code).first<string>('value');
+  if(!raw||raw.slice(0,36)!==query.get('v'))return fail('ไม่พบรูป',404);
+  return new Response(Uint8Array.from(atob(raw.slice(36)),c=>c.charCodeAt(0)),{headers:{
+   'Content-Type':'image/jpeg','X-Content-Type-Options':'nosniff','Cache-Control':'public, max-age=86400'
+  }});
+ }
  if(query.get('catalog')==='wepay'){
   const r=await partnerCatalog();if(!r.ok)return r;
   const data=await r.json() as {entries:ReturnType<typeof normalizeFeed>,time:number,stale?:boolean};
@@ -65,6 +78,26 @@ async function handlePOST(req:Request){
  const raw=await req.text();if(raw.length>180000)return fail();
  let p;try{p=JSON.parse(raw)}catch{return fail()}
  if(!p||typeof p!=='object')return fail();
+ if(p.action==='game_icon'){
+  if(!admin||req.headers.get('origin')!==new URL(req.url).origin)return fail('เฉพาะแอดมิน',403);
+  const {code,image}=p;
+  if(typeof code!=='string'||!/^[A-Za-z0-9_-]{1,48}$/.test(code)||code.startsWith('PIN_'))return fail();
+  if(!games.some(g=>service(g.id)?.code===code)){
+   const feed=await (await partnerCatalog()).json() as {entries?:{code:string}[]};
+   if(!feed.entries?.some(e=>e.code===code))return fail('ไม่พบเกม');
+  }
+  const key='icon-v1-'+code;
+  if(image===null){
+   await db.prepare('DELETE FROM beka.shop_settings WHERE id=?').bind(key).run();
+   return json({iconVersion:''});
+  }
+  if(typeof image!=='string'||image.length>170000||!/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(image))return fail('รูปไม่ถูกต้อง');
+  const bytes=image.slice(23);
+  try{if(!atob(bytes).endsWith('\xff\xd9'))return fail()}catch{return fail()}
+  const iconVersion=crypto.randomUUID();
+  await db.prepare('INSERT INTO beka.shop_settings(id,value) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET value=excluded.value').bind(key,iconVersion+bytes).run();
+  return json({iconVersion});
+ }
  if(p.action==='card_reveal'){
   if(!signed||req.headers.get('origin')!==new URL(req.url).origin||typeof p.id!=='string'||!/^BK-[A-F0-9]{12}$/.test(p.id))return fail('กรุณาเข้าสู่ระบบด้วยบัญชีผู้ซื้อ',403);
   const row=await db.prepare(`SELECT d.ref1,d.ref2 FROM beka.game_card_delivery d

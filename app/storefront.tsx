@@ -1,4 +1,5 @@
 "use client";
+import {GameIcon,IconVersions} from './game-icon';
 import {useState,useEffect,useRef,type ReactNode} from 'react';
 import {Dashboard,type Result,type Me,type Player} from './dashboard';
 import {Home,Settings,QrCode,Wallet,Layers,Coins,CreditCard,Eye,EyeOff,UserRound,LayoutDashboard,Gamepad2,Heart,Flame,BookOpen,SlidersHorizontal,Search,Check,ReceiptText,MessageCircle,X,ChevronDown,ChevronRight,ChevronLeft,Copy,Store,RefreshCw,CircleCheck,Headphones,Trash2,Plus,Menu,HelpCircle,Info} from 'lucide-react';
@@ -28,7 +29,7 @@ async function request(path='',data?:unknown){
  try{const prior=localStorage.getItem('beka-device');if(prior)key=prior;else localStorage.setItem('beka-device',key)}catch{}
  const res=await fetch('/api/shop'+path,{method:data?'POST':'GET',body:data?JSON.stringify(data):undefined,headers:{'content-type':'application/json','x-beka-client':key},cache:'no-store'});
  if(!res.headers.get("content-type")?.includes('json'))throw Error('เชื่อมต่อร้านไม่สำเร็จ กรุณาลองอีกครั้ง');
- const value=await res.json() as Result & {cardRefs?:string[],payment:BankInfo,signed:boolean,orders:Order[],order:Order,options:Options,admin:boolean,error?:string,provider?:Connection,notice?:string,balance:number,amounts:number[]};if(!res.ok)throw Error(value.error||'ทำรายการไม่ได้ กรุณาลองอีกครั้ง');return value;
+ const value=await res.json() as Result & {icons:Record<string,string>,iconVersion:string,cardRefs?:string[],payment:BankInfo,signed:boolean,orders:Order[],order:Order,options:Options,admin:boolean,error?:string,provider?:Connection,notice?:string,balance:number,amounts:number[]};if(!res.ok)throw Error(value.error||'ทำรายการไม่ได้ กรุณาลองอีกครั้ง');return value;
 }
 const shopMenu=[['ภาพรวม',Home],['บัญชีรับเงินและ QR',QrCode],['Slip2Go',ReceiptText],['wePAY',Wallet],['เกมและบัตรเงินสด',Gamepad2],['LINE OA',MessageCircle]] as const;
 function Dialog({close,title,children,wide}:{wide?:boolean,close:()=>void,title:string,children:ReactNode}){
@@ -38,6 +39,19 @@ function Dialog({close,title,children,wide}:{wide?:boolean,close:()=>void,title:
  <div className="dialogHead"><h2>{wide&&<Settings/>}{title}</h2><button className="icon" aria-label="ปิด" onClick={close}><X/></button></div>{children}</section></dialog>
 }
 export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'account'}){
+ const [icons,setIcons]=useState<Record<string,string>>({});
+ const iconRevision=useRef(0);
+ useEffect(()=>{
+  let active=true;
+  async function refresh(){
+   const mark=++iconRevision.current;
+   try{const data=await request('?gameIcons=1');if(active&&mark===iconRevision.current&&data.icons)setIcons(data.icons)}catch{}
+  }
+  function wake(){if(!document.hidden)void refresh()}
+  void refresh();document.addEventListener('visibilitychange',wake);
+  const timer=setInterval(wake,60000);
+  return()=>{active=false;clearInterval(timer);document.removeEventListener('visibilitychange',wake)};
+ },[]);
  const [me,MeState]=useState<Me|null>(null),[revision,Revision]=useState(0);
  const refreshHub=()=>Revision(r=>r+1);
 
@@ -173,9 +187,9 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
   })
  }
  const titles={catalog:chosen&&isGameCard(chosen.id)?'สถานะบัตรเงินสด':'สถานะเกม',relay:'เชื่อมต่อ wePAY',pay:'ยืนยันการใช้เครดิต wePAY',guide:'วิธีเติมเกม',help:'คำถามที่พบบ่อย',select:isGameCard(game.id)?'ซื้อบัตรเงินสด':'เติมเกม',review:'ตรวจสอบรายการ',history:'รายการของฉัน',receipt:'รายละเอียดรายการ',menu:'เมนู',setup:'ตั้งค่าร้าน',manage:'จัดการออเดอร์',cancel:'ยืนยันการยกเลิก',confirm:'ยืนยันสถานะ'};
- const details=(g:Game,id:string,zone:string,item:string,price:number,demo:boolean)=><div className="details"><div className="selectedGame"><img src={g.id>=100?'/mascot.webp':'/games/'+g.id+'.webp'} alt=""/><div><b>{g.name}</b><p>{isGameCard(g.id)?item:packLabel(item)}</p></div></div>{!isGameCard(g.id)&&<div>{g.label}<b>{id}</b></div>}{zone&&<div>{extra(g.id)}<b>{zone}</b></div>}<div>{demo?'ราคาตัวอย่าง':'ยอดรวม'}<strong>{money(price)}</strong></div></div>;
+ const details=(g:Game,id:string,zone:string,item:string,price:number,demo:boolean)=><div className="details"><div className="selectedGame"><GameIcon id={g.id}/><div><b>{g.name}</b><p>{isGameCard(g.id)?item:packLabel(item)}</p></div></div>{!isGameCard(g.id)&&<div>{g.label}<b>{id}</b></div>}{zone&&<div>{extra(g.id)}<b>{zone}</b></div>}<div>{demo?'ราคาตัวอย่าง':'ยอดรวม'}<strong>{money(price)}</strong></div></div>;
  const reset=()=>{T(0);Q('');C('')};
- return <>
+ return <IconVersions.Provider value={icons}>
  <style>{navigationStyles}</style>
  <header className="shopNav"><div className="wrap top">
  <a href={area==='shop'?'#':'/'} className="brand" onClick={()=>{reset();S(0)}}><img src="/pup.webp" alt=""/><span>BEKA <em>SHOP</em></span></a>
@@ -206,7 +220,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  {!ready&&error&&<p className="error">{error} <button onClick={setup}>ลองใหม่</button></p>}
  <div className="wp-info" role="status"><strong>{catalog?(cardTab?'บัตรเงินสด ':tab?'พบ ':'ทั้งหมด ')+visible.length+(cardTab?' แบรนด์':tab?' รายการ':' เกม'):feedError?'โหลดเกมไม่สำเร็จ กำลังลองใหม่':'กำลังโหลดเกม…'}</strong>{catalog&&<span>{feedError?'ข้อมูลสำรอง · ':'อัปเดต '}{new Date(catalog.time).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} น.</span>}</div>
  <div className="grid">{visible.map((g,i)=><article key={g.id}>
- <button className="card" onClick={()=>openGameForm(g)}><div className="cover">{isGameCard(g.id)?<div style={{height:'100%',width:'100%',display:'grid',placeContent:'center',justifyItems:'center',gap:8,color:'white',background:'linear-gradient(140deg,#00463c,#00a282)'}}><CreditCard size={40}/><b>{g.code.slice(4)}</b></div>:g.original&&g.id<100?<img src={g.id>=100?'/mascot.webp':'/games/'+g.id+'.webp'} loading={i<6?'eager':'lazy'} alt=""/>:<FeedCover name={g.name} id={g.id}/>}</div>
+ <button className="card" onClick={()=>openGameForm(g)}><div className="cover">{isGameCard(g.id)?<div style={{height:'100%',width:'100%',display:'grid',placeContent:'center',justifyItems:'center',gap:8,color:'white',background:'linear-gradient(140deg,#00463c,#00a282)'}}><CreditCard size={40}/><b>{g.code.slice(4)}</b></div>:<GameIcon id={g.id} code={g.code} loading={i<6?'eager':'lazy'}/>}</div>
  <div className="caption"><b>{g.name}</b><div>{g.lowest!=null?<>เริ่มต้น <strong>{money(g.lowest)}</strong></>:isGameCard(g.id)&&!g.items.some(x=>x.active)?'บัตรหมด':g.items.some(x=>x.amount>0)?'ปิดชั่วคราว':'รออัปเดตราคา'}</div></div></button>
  <button className="star" aria-label={'โปรด '+g.name} aria-pressed={fav.includes(g.id)} onClick={()=>star(g.id)}><Heart/></button>
  </article>)}</div>
@@ -219,7 +233,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  {view==='guide'&&<><ol>{['เลือกเกมที่ต้องการเติม','กรอกไอดีผู้เล่นและเลือกเซิร์ฟเวอร์ให้ถูกต้อง','เลือกแพ็กเกจ ตรวจสอบข้อมูล แล้วบันทึกรายการ','โอนตามยอดในหน้าชำระเงิน ตรวจชื่อผู้รับก่อนยืนยัน','แนบสลิปในรายการเดิมภายใน 30 นาที เมื่อตรวจผ่าน ระบบจะส่งเติมอัตโนมัติ','เช็กสถานะได้ที่ “รายการของฉัน”'].map(x=><li key={x}>{x}</li>)}</ol><button className="btn primary wide" onClick={browse}>เลือกเกมเลย</button></>}
  {view==='help'&&<>{questions.map(([a,b])=><details key={a}><summary>{a}</summary><p>{b}</p></details>)}<div className="row"><Headphones/>แจ้งปัญหา{contact}</div></>}
  {view==='catalog'&&(chosen?<>
- <div className="wp-head">{chosen.original&&chosen.id<100?<img src={chosen.id>=100?'/mascot.webp':'/games/'+chosen.id+'.webp'} alt=""/>:<FeedCover name={chosen.name} id={chosen.id}/>}<div><h3>{chosen.name}</h3><small>{isGameCard(chosen.id)?'บัตรดิจิทัล':chosen.code}</small></div></div>
+ <div className="wp-head"><GameIcon id={chosen.id} code={chosen.code}/><div><h3>{chosen.name}</h3><small>{isGameCard(chosen.id)?'บัตรดิจิทัล':chosen.code}</small></div></div>
 
  <p className="note" role="status">{feedError?'กำลังอัปเดตราคา กรุณาลองใหม่อีกครั้ง':isGameCard(chosen.id)?(chosen.items.some(x=>x.active)?'ร้านปิดขายบัตรนี้ชั่วคราว':'บัตรหมดทุกมูลค่า กรุณาลองใหม่ภายหลัง'):chosen.code==='KUROKOBSR'?'รอยืนยันรูปแบบ UID':chosen.items.every(x=>!x.amount)?'รออัปเดตราคาแพ็กเกจ':'เกมนี้ปิดให้บริการชั่วคราว'}</p>
  <button type="button" className="btn soft wide" onClick={()=>go(null)}>{isGameCard(chosen.id)?'เลือกบัตรอื่น':'เลือกเกมอื่น'}</button>
@@ -231,7 +245,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
 
  </>:<p>รายการเปลี่ยนแปลงแล้ว กรุณาเลือกเกมใหม่</p>)}
  {view==='select'&&<form onSubmit={e=>{e.preventDefault();if(!validReference(game,uid,region))return E('ตรวจสอบ '+game.label+(region?' และ'+extra(game.id):'')+' ให้ตรงกับข้อมูลในเกม');if(!selected||!showPrice(index))return E('กรุณาเลือกแพ็กเกจ');go('review')}}>
- <div className="selectedGame"><img src={game.id>=100?'/mascot.webp':'/games/'+game.id+'.webp'} alt=""/><div><h3>{game.name}</h3><p>{game.category}</p></div></div>
+ <div className="selectedGame"><GameIcon id={game.id}/><div><h3>{game.name}</h3><p>{game.category}</p></div></div>
  {isGameCard(game.id)?<p className="note">บัตรดิจิทัลสำหรับนำรหัสไปใช้งานเอง เมื่อสำเร็จ เปิดดูรหัสได้ใน “รายการของฉัน”</p>:<>
  {known&&<button className="btn soft savedplayer" type="button" onClick={()=>{U(known.uid);R(known.region);E('')}}>ใช้ไอดีที่บันทึก · {known.uid} {known.region}</button>}
  <div className="fields"><label>{game.label}<input required value={uid} inputMode={game.id>=100||game.label==='Player Tag'?'text':'numeric'} maxLength={40} onChange={e=>U(e.target.value.trimStart())} placeholder={'กรอก '+game.label}/></label>
@@ -248,7 +262,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  {(view==='manage'||view==='history')&&<>
  <div className="row"><label className="search"><Search/><input value={query} placeholder="ค้นหาเลขรายการหรือเกม" onChange={e=>Query(e.target.value)}/></label><button className="icon" aria-label="รีเฟรช" disabled={busy} onClick={()=>orders(staff)}><RefreshCw/></button></div>
  {busy?<p>กำลังโหลด…</p>:!history.length?<div className="empty"><img src="/slide4.webp" alt=""/><h3>ยังไม่มีรายการ</h3><button onClick={browse} className="btn soft">เลือกเกม</button></div>:<>
- {history.filter(o=>normal(o.id+byId(o.game).name+o.uid).includes(normal(query))).map(o=><button key={o.id} className="order" onClick={()=>{D(o);Tx('');go('receipt')}}><img src={o.game>=100?'/mascot.webp':'/games/'+o.game+'.webp'} alt=""/><div><b>{byId(o.game).name}</b><small>{o.id}</small>{o.demo&&<small>ตัวอย่าง</small>}</div><div><b>{money(o.price)}</b><small>{o.status===0&&!o.demo?'รอชำระเงิน':steps[o.status]}</small></div></button>)}
+ {history.filter(o=>normal(o.id+byId(o.game).name+o.uid).includes(normal(query))).map(o=><button key={o.id} className="order" onClick={()=>{D(o);Tx('');go('receipt')}}><GameIcon id={o.game}/><div><b>{byId(o.game).name}</b><small>{o.id}</small>{o.demo&&<small>ตัวอย่าง</small>}</div><div><b>{money(o.price)}</b><small>{o.status===0&&!o.demo?'รอชำระเงิน':steps[o.status]}</small></div></button>)}
  {history.every(o=>!normal(o.id+byId(o.game).name+o.uid).includes(normal(query)))&&<p>ไม่พบรายการ</p>}</>}
  {admin&&<button className="btn soft wide" onClick={()=>staff?manage():orders(true)}>{staff?'ตั้งค่าร้าน':'จัดการออเดอร์ทั้งหมด'}</button>}</>}
  {view==='receipt'&&current&&<>
@@ -327,6 +341,10 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  {catalog&&<ProductPicker items={matchesQuery} current={selectedEntry} disabled={busy} choose={changeProduct}
  status={g=>feedError?'ข้อมูลสำรอง':isPaused(g.code)?'ร้านพักขาย':accepts(g)&&isLive&&salesOpen?'พร้อมขาย':!g.items.some(x=>x.active)?'wePAY ปิดขาย':'ดูราคา'}/>}
  {catalog&&!selectedEntry&&<p role="status">ไม่พบเกมที่ค้นหา</p>}
+ {selectedEntry&&!isGameCard(selectedEntry.id)&&<IconEditor key={selectedEntry.code} entry={selectedEntry} custom={!!icons[selectedEntry.code]} update={version=>{
+  iconRevision.current++;
+  setIcons(previous=>({...previous,[selectedEntry.code]:version}));
+ }}/>}
  {selectedEntry&&<section className="partner" style={{minWidth:0,overflowWrap:'anywhere'}}>
  <b>{selectedEntry.name} · {selectedEntry.code}</b>
  <p>แพ็กเกจ wePAY {selectedEntry.items.length} รายการ · ให้บริการ {selectedEntry.items.filter(x=>x.active).length} รายการ</p>
@@ -354,7 +372,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  {error&&<p className="error" role="alert">{error}</p>}
  </Dialog>}
  {member&&<MemberModal initialStep={member} staff={pageArea==='admin'} onDismiss={dismiss} onSuccess={complete}/>} 
- </>
+ </IconVersions.Provider>
 }
 type BankInfo={accountNumber:string,accountNameTH:string,qr:string};
 function BankCard({data}:{data:BankInfo}){
@@ -616,12 +634,6 @@ function productCard(entry:FeedRow,options:Options){
  }).sort((a,b)=>Number(b.active)-Number(a.active)||a.price-b.price);
  return {...entry,id,category,alias:[entry.code,original?.alias,original?.name].join(' '),original,items,lowest:items.find(x=>x.active&&x.index>=0)?.price};
 }
-function FeedCover({name,id}:{name:string,id:number}){
- const colors=['#006e61','#343982','#89411b','#784786','#125087','#70414e','#115467','#65451a'];
- const monogram=name.split(/[^a-zA-Z0-9]+/).filter(Boolean).slice(0,3).map(x=>x[0]).join('');
- return <div className="wp-art" aria-hidden="true" style={{backgroundColor:colors[id%colors.length]}}><Gamepad2 size={56}/><b>{monogram.length>1?monogram:name.slice(0,3).toUpperCase()}</b><small>{name}</small></div>
-}
-
 type ShopProduct=ReturnType<typeof productCard>;
 function ProductPicker({items,current,disabled,status,choose}:{
  items:ShopProduct[],current?:ShopProduct,disabled:boolean,status:(g:ShopProduct)=>string,choose:(g:ShopProduct)=>void
@@ -640,7 +652,7 @@ function ProductPicker({items,current,disabled,status,choose}:{
  function row(g:ShopProduct){
   const state=status(g);
   return <>
-   {g.original&&g.id>=0&&g.id<16?<img width="40" height="40" alt="" src={'/games/'+g.id+'.webp'}/>:<span className="pick-art" style={{backgroundColor:'hsl('+Math.abs(g.id*47)%360+' 50% 32%)'}}>{isGameCard(g.id)?<CreditCard size={21}/>:g.code.slice(0,3)}</span>}
+   {!isGameCard(g.id)?<GameIcon id={g.id} code={g.code} loading="lazy"/>:<span className="pick-art" style={{backgroundColor:'hsl('+Math.abs(g.id*47)%360+' 50% 32%)'}}>{isGameCard(g.id)?<CreditCard size={21}/>:g.code.slice(0,3)}</span>}
    <span className="pick-name">{g.name}<small>{g.code}</small></span>
    <span className={'pick-status'+(state==='พร้อมขาย'?' selling':'')}>{state}</span>
   </>
@@ -663,4 +675,47 @@ function ProductPicker({items,current,disabled,status,choose}:{
    {items.map(g=><button type="button" role="option" tabIndex={-1} key={g.code} disabled={disabled} aria-selected={current?.code===g.code} onClick={()=>{choose(g);close()}}>{row(g)}</button>)}
   </div>}
  </div>
+}
+
+function IconEditor({entry,custom,update}:{entry:ShopProduct,custom:boolean,update:(version:string)=>void}){
+ const [preview,setPreview]=useState(''),[note,setNote]=useState(''),[pending,setPending]=useState(false);
+ async function select(file:File){
+  setPending(true);setNote('');setPreview('');
+  try{
+   if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>8388608)throw Error('เลือกรูป JPG, PNG หรือ WebP ไม่เกิน 8 MB');
+   const bitmap=await createImageBitmap(file);
+   try{
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=384;
+    const ctx=canvas.getContext('2d');if(!ctx)throw Error('อ่านรูปไม่ได้');
+    const edge=Math.min(bitmap.width,bitmap.height);
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,384,384);
+    ctx.drawImage(bitmap,(bitmap.width-edge)/2,(bitmap.height-edge)/2,edge,edge,0,0,384,384);
+    for(const quality of [.92,.8,.65]){
+     const data=canvas.toDataURL('image/jpeg',quality);
+     if(data.length<=170000){setPreview(data);return}
+    }
+    throw Error('รูปใหญ่เกินไป');
+   }finally{bitmap.close()}
+  }catch(e){setNote(e instanceof Error?e.message:'อ่านรูปไม่ได้')}finally{setPending(false)}
+ }
+ async function save(image:string|null){
+  if(image===null&&!window.confirm('คืนค่ารูปเริ่มต้นของ '+entry.name+'?'))return;
+  setPending(true);setNote('');
+  try{
+   const result=await request('',{action:'game_icon',code:entry.code,image});
+   update(result.iconVersion);setPreview('');setNote(image?'บันทึกรูปเกมแล้ว':'คืนค่ารูปเริ่มต้นแล้ว');
+  }catch(e){setNote((e as Error).message)}finally{setPending(false)}
+ }
+ return <section className="game-editor">
+  {preview?<img alt="ตัวอย่างรูปใหม่" src={preview}/>:<GameIcon id={entry.id} code={entry.code}/>}
+  <div><label>แก้ไขรูปเกม · {entry.name}
+  <input type="file" disabled={pending} accept="image/png,image/jpeg,image/webp" onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void select(f)}}/></label>
+  <small>JPG, PNG หรือ WebP ไม่เกิน 8 MB · ตัดกลางภาพเป็นสี่เหลี่ยมจัตุรัส</small>
+  <div className="row">
+  {preview&&<><button disabled={pending} className="btn primary" onClick={()=>save(preview)}>บันทึกรูปเกม</button>
+  <button disabled={pending} className="btn soft" onClick={()=>setPreview('')}>ยกเลิก</button></>}
+  {custom&&!preview&&<button disabled={pending} className="btn soft" onClick={()=>save(null)}>คืนค่ารูปเริ่มต้น</button>}
+  </div><p role="status">{pending?'กำลังดำเนินการ…':note}</p></div>
+ </section>
 }
