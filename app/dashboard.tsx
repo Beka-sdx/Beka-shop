@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useState} from 'react';
 import {Users,ReceiptText,LayoutDashboard,Settings2,Server,Gamepad2,UserRound,Search,RefreshCw,LogOut,Wallet,Clock3,CheckCircle2,Store,Trash2,Plus,Save,ShieldCheck,PauseCircle,PlayCircle,ChevronLeft,ChevronRight} from 'lucide-react';
-import {games,steps,extra,idHint,validReference,type Order,type Game} from './catalog';
+import {secondField,games,steps,extra,idHint,validReference,type Order,type Game} from './catalog';
 export type Player={game:number,uid:string,region:string};
 type Member={code:string,nickname:string,joined:number,paused:number,orders:number,spent:number,last_order:number|null};
 export type Me=Omit<Member,'orders'|'spent'>&{players:Player[],mail:string,admin:boolean};
@@ -104,7 +104,7 @@ export function Dashboard(p:Props){
  {!!m.paused&&<span className="pill s3">พักการสั่งซื้อ</span>}</div>)}</>:<>
  {!list?.length&&<div className="nocontent"><ReceiptText size={30}/><b>{q||filter?'ไม่พบรายการที่ค้นหา':'ยังไม่มีออเดอร์'}</b>{!q&&!filter&&<a className="btn soft" href="/">ไปหน้าร้าน</a>}</div>}
  {list?.map(o=><button className="record" key={o.id} onClick={()=>p.showOrder(o)}>
- <img src={'/games/'+o.game+'.webp'} alt=""/><div><b>{gameById(o.game).name}</b><small>{o.id}</small>{staff&&o.member&&<small>{o.nickname} · {o.member}</small>}</div>
+ <img src={o.game>=100?'/mascot.webp':'/games/'+o.game+'.webp'} alt=""/><div><b>{gameById(o.game).name}</b><small>{o.id}</small>{staff&&o.member&&<small>{o.nickname} · {o.member}</small>}</div>
  <div className="packinfo"><span>{o.item}</span><small>{date(o.created,true)}</small></div>
  <div className="sum"><b>{amount(o.price)}</b>{!!o.demo&&<small>ตัวอย่าง</small>}</div>
  <span className={'pill s'+o.status}>{steps[o.status]}</span></button>)}</>}
@@ -117,13 +117,13 @@ export function Dashboard(p:Props){
  </form>}
  {players&&<><form className="box editprofile" onSubmit={e=>{e.preventDefault();if(!validReference(game,uid,region)){ErrorText('ตรวจสอบไอดีและเซิร์ฟเวอร์ในเกม');return}change({action:'remember',game:game.id,uid,region},'บันทึกไอดี '+game.name+' แล้ว')}}>
  <h2>บันทึกไอดีสำหรับเติมครั้งถัดไป</h2><label>เกม<select value={game.id} onChange={e=>choose(gameById(+e.target.value),me.players.find(a=>a.game===+e.target.value))}>{p.active.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
- <div className="fields"><label>{game.label}<input inputMode={game.label==='Player Tag'?'text':'numeric'} maxLength={25} required value={uid} onChange={e=>{Uid(e.target.value.trim());Ok('')}}/></label>
- {game.id===4||game.id===15?<label>{extra(game.id)}<input required maxLength={10} value={region} onChange={e=>Region(e.target.value.trim())}/></label>:game.regions.length>0&&<label>เซิร์ฟเวอร์<select required value={region} onChange={e=>Region(e.target.value)}><option value="">เลือกเซิร์ฟเวอร์</option>{game.regions.map(r=><option key={r}>{r}</option>)}</select></label>}</div>
+ <div className="fields"><label>{game.label}<input inputMode={game.id>=100||game.label==='Player Tag'?'text':'numeric'} maxLength={40} required value={uid} onChange={e=>{Uid(e.target.value.trimStart());Ok('')}}/></label>
+ {secondField(game.id)?<label>{extra(game.id)}<input required maxLength={20} value={region} onChange={e=>Region(e.target.value.trim())}/></label>:game.regions.length>0&&<label>เซิร์ฟเวอร์<select required value={region} onChange={e=>Region(e.target.value)}><option value="">เลือกเซิร์ฟเวอร์</option>{game.regions.map(r=><option key={r}>{r}</option>)}</select></label>}</div>
  <p>{idHint(game.id)}</p>{saved&&<p>บันทึกใหม่จะแทนที่ไอดี {saved.uid} {saved.region}</p>}
  <button className="btn primary" disabled={saving||!uid||!!(saved&&uid===saved.uid&&region===saved.region)}><Plus size={19}/>บันทึกไอดี</button></form>
  <div className="box records"><h2>ไอดีที่บันทึก ({me.players.length})</h2>
  {!me.players.length&&<p className="nocontent">เก็บได้เกมละ 1 ไอดี</p>}
- {me.players.map(a=>{const g=gameById(a.game);return <div className="playerline" key={a.game}><img src={'/games/'+a.game+'.webp'} alt=""/><div><b>{g.name}</b><small>{a.uid} {a.region}</small></div>
+ {me.players.map(a=>{const g=gameById(a.game);return <div className="playerline" key={a.game}><img src={a.game>=100?'/mascot.webp':'/games/'+a.game+'.webp'} alt=""/><div><b>{g.name}</b><small>{a.uid} {a.region}</small></div>
  <button onClick={()=>{choose(g,a);window.scrollTo({top:0})}}>แก้ไข</button>
  {p.active.some(x=>x.id===g.id)&&<button className="btn soft" onClick={()=>p.select(g,a)}>เติมเกม</button>}
  <button className="icon" aria-label={'ลบไอดี '+g.name} disabled={saving} onClick={()=>{if(confirm('ลบไอดี '+a.uid+' ของ '+g.name+' ออกจากบัญชีนี้?')){if(g.id===game.id)choose(g);change({action:'forget',game:g.id},'ลบไอดีแล้ว')}}}><Trash2 size={18}/></button></div>})}</div></>}
