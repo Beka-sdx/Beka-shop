@@ -48,6 +48,10 @@ async function handlePOST(req:Request){
  const raw=await req.text();if(raw.length>180000)return fail();
  let p;try{p=JSON.parse(raw)}catch{return fail()}
  if(!p||typeof p!=='object')return fail();
+ if(p.action==='payment_read'||p.action==='payment_save'){
+  if(!admin||req.headers.get('origin')!==new URL(req.url).origin)return fail('เฉพาะแอดมิน',403);
+  return p.action==='payment_read'?json({payment:await paymentAt()}):savePayment(p);
+ }
  if(p.action==='slip_info')return admin?slipInfo():fail('เฉพาะแอดมิน',403);
  if((p.action==='submit'||p.action==='update')&&admin||p.action==='cancel'){
   if(typeof p.id!=='string')return fail();
@@ -117,6 +121,27 @@ async function handlePOST(req:Request){
 }
 
 // Payment verification runs on the server. Do not persist uploaded images.
+type PaymentDetails={accountNumber:string,accountNameTH:string,qr:string};
+async function paymentAt(at=Date.now()):Promise<PaymentDetails>{
+ const v=await db.prepare("SELECT value FROM beka.shop_settings WHERE id LIKE 'payment-v1-%' AND id<=? ORDER BY id DESC LIMIT 1").bind('payment-v1-'+at).first<string>('value');
+ if(v)return JSON.parse(v);
+ const {accountNumber,accountNameTH}=slipConfig().receiver;
+ return {accountNumber,accountNameTH,qr:''};
+}
+async function savePayment(p:any){
+ const accountNumber=String(p.accountNumber||'').replace(/[\s-]/g,''),accountNameTH=String(p.accountNameTH||'').trim(),qr=p.qr;
+ if(!/^\d{10}$/.test(accountNumber)||accountNameTH.length<3||accountNameTH.length>100||!/^([ก-๙A-Za-z .()-])+$/.test(accountNameTH))return fail('ตรวจเลขบัญชีกสิกรไทย 10 หลักและชื่อบัญชีภาษาไทย');
+ if(typeof qr!=='string'||qr.length>170000||(qr&&!/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(qr)))return fail('กรุณาเลือกรูป QR ใหม่');
+ const prev=await paymentAt();
+ if(prev.accountNumber!==accountNumber&&qr&&qr===prev.qr)return fail('กรุณาเปลี่ยน QR ให้ตรงกับบัญชีใหม่');
+ const payment={accountNumber,accountNameTH,qr};
+ await db.prepare('INSERT INTO beka.shop_settings(id,value) VALUES (?,?)').bind('payment-v1-'+Date.now(),JSON.stringify(payment)).run();
+ return json({payment});
+}
+async function bankReceiver(at=Date.now()){
+ const {accountNameTH,accountNumber}=await paymentAt(at);
+ return {...slipConfig().receiver,accountNameTH,accountNumber};
+}
 function slipConfig(){
  const e=env as any;
  const origin=String(e.SLIP2GO_ORIGIN||'').trim().replace(/\/+$/,'');
@@ -161,7 +186,7 @@ async function testReceipt(req:Request){
  const f=await req.formData(),file=f.get('file'),amount=Number(f.get('amount'));
  if(!validBaht(amount)||amount<=0||!(file instanceof File)||!file.size||!['image/png','image/jpeg'].includes(file.type))return fail();
  const form=new FormData();form.append('file',file,file.type==='image/png'?'slip.png':'slip.jpg');
- form.append('payload',JSON.stringify({checkDuplicate:true,checkReceiver:[c.receiver],checkAmount:{type:'eq',amount:amount.toFixed(2)}}));
+ form.append('payload',JSON.stringify({checkDuplicate:true,checkReceiver:[await bankReceiver()],checkAmount:{type:'eq',amount:amount.toFixed(2)}}));
  try{
   const res=await fetch(c.origin+'/api/verify-slip/qr-image/info',{method:'POST',headers:{Authorization:'Bearer '+c.secret},body:form,redirect:'manual',signal:AbortSignal.timeout(13000)});
   const result=await res.json() as any;
@@ -180,7 +205,10 @@ async function slipHandler(req:Request,id:string,identity:ReturnType<typeof iden
  const receipt=await db.prepare("SELECT verified FROM beka.beka_receipts WHERE order_id=? AND price=?").bind(id,order.price).first();
  if(receipt)return json({verified:true});
  const expired=Date.now()>Number(order.created)+1800000;
- if(req.method==="GET")return json({verified:false,expired});
+ if(req.method==="GET"){
+  if(order.status!==0)return fail('รายการนี้ไม่อยู่ระหว่างรอชำระเงิน',409);
+  return json({verified:false,expired,expiresAt:Number(order.created)+1800000,payment:expired?null:await paymentAt(Number(order.created))});
+ }
  if(order.owner!==identity.owner||order.status!==0||expired)return fail("ไม่สามารถตรวจสลิปสำหรับรายการนี้ กรุณาติดต่อร้าน",409);
  if(req.headers.get("origin")!==new URL(req.url).origin||!req.headers.get("content-type")?.startsWith("multipart/form-data;"))return fail("คำขอไม่ถูกต้อง",403);
  const size=Number(req.headers.get("content-length"));
@@ -191,7 +219,7 @@ async function slipHandler(req:Request,id:string,identity:ReturnType<typeof iden
  if(!lock.meta.changes)return fail("เว้น 20 วินาทีก่อนลองอีกครั้ง ตรวจได้ 3 ครั้งต่อออเดอร์ หากยังไม่ได้ให้ติดต่อร้าน",429);
  const form=new FormData();
  form.append("file",file,file.type==="image/png"?"slip.png":"slip.jpg");
- form.append("payload",JSON.stringify({checkDuplicate:true,checkReceiver:[config.receiver],checkAmount:{type:"eq",amount:Number(order.price).toFixed(2)},checkDate:{type:"gte",date:new Date(Number(order.created)+7*3600000).toISOString()}}));
+ form.append("payload",JSON.stringify({checkDuplicate:true,checkReceiver:[await bankReceiver(Number(order.created))],checkAmount:{type:"eq",amount:Number(order.price).toFixed(2)},checkDate:{type:"gte",date:new Date(Number(order.created)+7*3600000).toISOString()}}));
  try{
   const response=await fetch(config.origin+"/api/verify-slip/qr-image/info",{method:"POST",headers:{Authorization:"Bearer "+config.secret},body:form,redirect:"manual",signal:AbortSignal.timeout(13000)});
   const result=await response.json() as any;
