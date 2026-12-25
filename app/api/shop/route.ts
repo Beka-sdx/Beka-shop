@@ -151,7 +151,27 @@ function verifiedSlip(data:any,price:number,created:number,now:number){
  const t=slipTimestamp(data?.dateTime,created);
  return typeof data?.transRef==="string"&&/^[a-zA-Z0-9._-]{1,128}$/.test(data.transRef)&&validBaht(price)&&price>0&&data.amount===price&&Number.isFinite(t)&&t>=created&&t<=now+60000&&t<=created+1800000;
 }
+async function testReceipt(req:Request){
+ const c=slipConfig();
+ if(!c.apiReady||!c.recipientReady)return fail('ข้อมูลผู้รับไม่ครบ',503);
+ const page=(body:string)=>new Response('<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>BEKA SHOP · ตรวจสลิป</title><main><h1>BEKA SHOP · ทดสอบ Slip2Go</h1><p>เฉพาะแอดมิน · ตรวจผู้รับและยอดเงินโดยไม่สร้างออเดอร์หรือส่งเติมเกม</p>'+body+'<p><a href="/admin">กลับหลังร้าน</a></p></main></html>',{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private,no-store','Content-Security-Policy':"default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"}});
+ if(req.method==='GET')return page('<form method="post" enctype="multipart/form-data"><label>ยอดเงิน (บาท) <input name="amount" type="number" min="0.01" step="0.01" required></label><p><label>สลิป JPG หรือ PNG <input name="file" type="file" accept="image/jpeg,image/png" required></label></p><button>ส่งตรวจ Slip2Go 1 ครั้ง</button></form>');
+ if(req.headers.get('origin')!==new URL(req.url).origin||!req.headers.get('content-type')?.startsWith('multipart/form-data;'))return fail('ไม่อนุญาต',403);
+ const n=Number(req.headers.get('content-length'));if(!n||n>4200000)return fail('ไฟล์ใหญ่เกินไป',413);
+ const f=await req.formData(),file=f.get('file'),amount=Number(f.get('amount'));
+ if(!validBaht(amount)||amount<=0||!(file instanceof File)||!file.size||!['image/png','image/jpeg'].includes(file.type))return fail();
+ const form=new FormData();form.append('file',file,file.type==='image/png'?'slip.png':'slip.jpg');
+ form.append('payload',JSON.stringify({checkDuplicate:true,checkReceiver:[c.receiver],checkAmount:{type:'eq',amount:amount.toFixed(2)}}));
+ try{
+  const res=await fetch(c.origin+'/api/verify-slip/qr-image/info',{method:'POST',headers:{Authorization:'Bearer '+c.secret},body:form,redirect:'manual',signal:AbortSignal.timeout(13000)});
+  const result=await res.json() as any;
+  const status=/^[0-9]{6}$/.test(String(result.code))?String(result.code):'unknown';
+  const ok=res.ok&&status==='200200'&&result.data?.amount===amount&&/^[a-zA-Z0-9._-]{1,128}$/.test(result.data?.transRef||'')&&Number.isFinite(Date.parse(result.data?.dateTime));
+  return page('<h2>'+(ok?'ผ่าน · บัญชีผู้รับตรง ยอด '+amount.toFixed(2)+' บาท':'ไม่ผ่าน')+'</h2><p>Slip2Go '+status+'</p>');
+ }catch{return fail('ไม่ทราบผลการตรวจ กรุณาตรวจประวัติ Slip2Go ก่อนส่งอีกครั้ง',503)}
+}
 async function slipHandler(req:Request,id:string,identity:ReturnType<typeof ident>){
+ if(id==='test'&&identity.admin)return testReceipt(req);
  const config=slipConfig();
  if(!identity.signed||!/^BK-[A-F0-9]{12}$/.test(id))return fail("กรุณาเข้าสู่ระบบ",401);
  if(!config.ready||!(await status()).enabled)return fail("ยังไม่เปิดรับชำระเงิน",503);
