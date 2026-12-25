@@ -101,6 +101,13 @@ for(const [id,code,name,pattern,servers,entries] of definitions){
  const label=pattern==='riot'?'Riot ID (ชื่อ#แท็ก)':code==='MPS-RE'?'ID และรหัส 10 หลัก':code==='ROO'?'ID 8 ตัวอักษร':code==='RAINBOW6'?'Ubisoft ID (UUID)':'UID';
  if(id>=100)games.push(game(id,name,code,Object.keys(types).find(t=>types[t].split(' ').includes(code))||'RPG','',[],[],[],label));
 }
+const cardBrands:[number,string,string][]=[[9001,"RIOT","Riot Prepaid Card"],[9002,"ROBLOX","Roblox Gift Card"],[9003,"STEAM","Steam Wallet Code"],[9004,"ASIASOFT","@CASH"],[9005,"PSN","PlayStation Store"],[9006,"LINE","LINE PREPAID CARD"],[9007,"BNET","Battle.net Gift Card"]];
+for(const [id,brand,name] of cardBrands){
+ extended[id]={code:'PIN_'+brand,format:'cashcard',servers:[],products:[]};
+ games.push(game(id,name,brand,'บัตรเติมเกม','',[],[],[],'ประเภทสินค้า'));
+}
+export const isGameCard=(id:number)=>cardBrands.some(row=>row[0]===id);
+export const cardTitle=(amount:number)=>'บัตร '+amount.toLocaleString('en-US')+' บาท';
 export const service=(id:number):CatalogService|null|undefined=>extended[id]||products[id];
 export function available(id:number):Offer[]{
  return (service(id)?.products||[]).filter(x=>x.available).map(x=>({title:x.title,price:Math.ceil(x.amount),amount:x.amount})).sort((a,b)=>a.price-b.price);
@@ -111,6 +118,7 @@ export function packs(g:Game,c:Options):Offer[]{
 export const live=(c:Options)=>Object.keys(c.offers).length>0;
 export const extra=(id:number)=>id===4?'Zone ID':secondary[service(id)?.code||'']||'เซิร์ฟเวอร์';
 export function ref(id:number,uid:string,region:string){
+ if(isGameCard(id))return uid==='0000000000'&&!region?uid:'';
  const s=service(id);if(!s)return '';
  if(uid!==uid.trim()||uid.length>40||/[\r\n]/.test(uid+region)||(!s.servers.length&&!secondField(id)&&region)||region!==region.trim())return '';
  if(s.format===riotFormat)return /^[A-Za-z0-9ก-๙ _.]{1,24}#[A-Za-z0-9ก-๙ _.]{1,5}$/.test(uid)?uid:'';
