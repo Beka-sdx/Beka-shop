@@ -284,9 +284,15 @@ async function savePayment(p:any){
  await db.prepare('INSERT INTO beka.shop_settings(id,value) VALUES (?,?)').bind('payment-v1-'+Date.now(),JSON.stringify(payment)).run();
  return json({payment});
 }
-async function bankReceiver(at=Date.now()){
- const {accountNameTH,accountNumber}=await paymentAt(at);
- return {...slipConfig().receiver,accountNameTH,accountNumber};
+async function slipReceivers(at=Date.now()){
+ const {accountNameTH,accountNumber,qr}=await paymentAt(at);
+ const bank={...slipConfig().receiver,accountNameTH,accountNumber};
+ if(!qr)return [bank];
+ // Only an explicitly registered QR may add a wallet to the order's receiver list.
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(qr));
+ const key='wallet-v1-'+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+ const wallet=await db.prepare('SELECT value FROM beka.shop_settings WHERE id=?').bind(key).first<string>('value');
+ return wallet&&/^\d{15}$/.test(wallet)?[bank,{accountType:'02004',accountNumber:wallet}]:[bank];
 }
 function slipConfig(){
  const e=env as any;
@@ -332,7 +338,7 @@ async function testReceipt(req:Request){
  const f=await req.formData(),file=f.get('file'),amount=Number(f.get('amount'));
  if(!validBaht(amount)||amount<=0||!(file instanceof File)||!file.size||!['image/png','image/jpeg'].includes(file.type))return fail();
  const form=new FormData();form.append('file',file,file.type==='image/png'?'slip.png':'slip.jpg');
- form.append('payload',JSON.stringify({checkDuplicate:true,checkReceiver:[await bankReceiver()],checkAmount:{type:'eq',amount:amount.toFixed(2)}}));
+ form.append('payload',JSON.stringify({checkDuplicate:true,checkReceiver:await slipReceivers(),checkAmount:{type:'eq',amount:amount.toFixed(2)}}));
  try{
   const res=await fetch(c.origin+'/api/verify-slip/qr-image/info',{method:'POST',headers:{Authorization:'Bearer '+c.secret},body:form,redirect:'manual',signal:AbortSignal.timeout(13000)});
   const result=await res.json() as any;
@@ -365,7 +371,7 @@ async function slipHandler(req:Request,id:string,identity:ReturnType<typeof iden
  if(!lock.meta.changes)return fail("เว้น 20 วินาทีก่อนลองอีกครั้ง ตรวจได้ 3 ครั้งต่อออเดอร์ หากยังไม่ได้ให้ติดต่อร้าน",429);
  const form=new FormData();
  form.append("file",file,file.type==="image/png"?"slip.png":"slip.jpg");
- form.append("payload",JSON.stringify({checkDuplicate:true,checkReceiver:[await bankReceiver(Number(order.created))],checkAmount:{type:"eq",amount:Number(order.price).toFixed(2)},checkDate:{type:"gte",date:new Date(Number(order.created)+7*3600000).toISOString()}}));
+ form.append("payload",JSON.stringify({checkDuplicate:true,checkReceiver:await slipReceivers(Number(order.created)),checkAmount:{type:"eq",amount:Number(order.price).toFixed(2)},checkDate:{type:"gte",date:new Date(Number(order.created)+7*3600000).toISOString()}}));
  try{
   const response=await fetch(config.origin+"/api/verify-slip/qr-image/info",{method:"POST",headers:{Authorization:"Bearer "+config.secret},body:form,redirect:"manual",signal:AbortSignal.timeout(13000)});
   const result=await response.json() as any;
