@@ -3,7 +3,7 @@ import {database,db} from '../database';
 import {ensure,personal,memberAction,dashboard} from './members';
 import {env} from "cloudflare:workers";
 import {status,setRoute,testRoute,balance,submit,lookup,checkSource,liveTitle,ProviderError} from '../wepay/provider';
-import {isGameCard,cardTitle,games,initial,live,packs,validReference,service,type Options} from "../../catalog";
+import {robloxUsernameId,isGameCard,cardTitle,games,initial,live,packs,validReference,service,type Options} from "../../catalog";
 export const dynamic="force-dynamic";
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
 const fail=(error="ข้อมูลไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง",status=400)=>json({error},status);
@@ -72,7 +72,7 @@ async function handleGET(req:Request){
  if(query.has('history')){
   if(!owner)return fail();
   const staff=admin&&query.has("manage");
-  const sql="SELECT o.id,o.created,o.game,o.uid,o.region,o.item,o.price,o.status,o.demo"+(staff?",o.provider_amount,o.provider_company,w.state,w.transaction_id,w.code,w.dest_ref":"")+" FROM beka.orders o LEFT JOIN beka.wepay_jobs w ON w.order_id=o.id "+(staff?'':'WHERE owner=? ')+"ORDER BY o.created DESC LIMIT 200";
+  const sql="SELECT o.id,o.created,o.game,o.uid,o.region,o.item,o.price,o.status,o.demo"+(staff?",o.provider_amount,o.provider_company,w.state,w.transaction_id,w.code,w.dest_ref":"")+" FROM beka.orders o LEFT JOIN beka.wepay_jobs w ON w.order_id=o.id "+(staff?'WHERE (o.game<>8901 OR o.status IN (1,2)) ':'WHERE owner=? ')+"ORDER BY CASE WHEN o.game=8901 AND o.status=1 THEN 0 ELSE 1 END,o.created DESC LIMIT 200";
   const q=db.prepare(sql);
   return json({orders:(await (staff?q:q.bind(owner)).all()).results})
  }
@@ -173,6 +173,7 @@ async function handlePOST(req:Request){
  if(p.action==='slip_info')return admin?slipInfo():fail('เฉพาะแอดมิน',403);
  if((p.action==='submit'||p.action==='update')&&admin||p.action==='cancel'){
   if(typeof p.id!=='string')return fail();
+  if(p.action==='submit'&&await db.prepare('SELECT 1 FROM beka.orders WHERE id=? AND game=8901').bind(p.id).first())return fail('รายการนี้ให้แอดมินดำเนินการเอง',409);
   if(p.action==='submit'||(p.action==='update'&&p.status!==3)){
    const paid=await db.prepare('SELECT 1 FROM beka.orders o JOIN beka.beka_receipts r ON o.id=r.order_id AND o.price=r.price WHERE o.id=? AND o.demo=0 AND o.status IN (0,1)').bind(p.id).first();
    if(!paid||!slipConfig().ready)return fail('ต้องตรวจสลิปผ่านก่อนดำเนินการ',409);
@@ -224,6 +225,26 @@ async function handlePOST(req:Request){
  if(p.action==='cancel'){
   const res=await db.locked(p.id,db.prepare('UPDATE beka.orders SET status=3 WHERE id=? AND owner=? AND status=0 AND NOT EXISTS (SELECT 1 FROM beka.beka_receipts WHERE order_id=orders.id) AND NOT EXISTS (SELECT 1 FROM beka.wepay_jobs WHERE order_id=orders.id)').bind(p.id,owner))
   return res.meta.changes?json({ok:true}):fail('ไม่สามารถยกเลิกรายการนี้ได้ กรุณาโหลดใหม่')
+ }
+ if(p.action==='roblox_checkout'){
+  if(!signed||req.headers.get('origin')!==new URL(req.url).origin)return fail('กรุณาเข้าสู่ระบบก่อนสั่งซื้อ',401);
+  const uid=p.uid;
+  if(typeof uid!=='string'||!/^[a-zA-Z0-9][a-zA-Z0-9_]{1,18}[a-zA-Z0-9]$/.test(uid)||uid.split('_').length>2||!Number.isSafeInteger(p.amount)||!validBaht(p.price))return fail('ตรวจสอบ Username และแพ็กเกจอีกครั้ง');
+  if(!slipConfig().ready||!(await status()).enabled)return fail('ร้านยังไม่เปิดรับชำระเงิน',409);
+  const created=Date.now(),bank=await paymentAt(created);
+  if(!bank.accountNumber||!bank.accountNameTH)return fail('ยังไม่ได้ตั้งค่าบัญชีรับเงิน',409);
+  const rawPrices=await db.prepare("SELECT value FROM beka.shop_settings WHERE id='roblox-prices-v1'").first<string>('value');
+  const rows:{amount:number,price:number}[]=rawPrices?JSON.parse(rawPrices):[];
+  const pack=rows.find(x=>x.amount===p.amount&&x.price===p.price);
+  if(!pack)return fail('แพ็กเกจหรือราคาเปลี่ยนแล้ว กรุณาโหลดหน้าใหม่',409);
+  await ensure(owner);
+  const id='BK-'+crypto.randomUUID().replaceAll('-','').slice(0,12).toUpperCase();
+  const order={id,created,game:robloxUsernameId,uid,region:'',item:pack.amount.toLocaleString('en-US')+' Robux',price:pack.price,status:0,demo:0};
+  const saved=await db.locked(owner,db.prepare(`INSERT INTO beka.orders(id,owner,created,game,uid,region,item,price,status,demo)
+   SELECT ?,?,?,?,?,?,?,?,0,0 WHERE EXISTS (SELECT 1 FROM beka.members WHERE owner=? AND paused=0)
+   AND (SELECT count(*) FROM beka.orders WHERE owner=? AND created>?)<10
+   AND EXISTS (SELECT 1 FROM beka.shop_settings WHERE id='roblox-prices-v1' AND value=?)`).bind(id,owner,created,order.game,uid,'',order.item,pack.price,owner,owner,created-60000,rawPrices));
+  return saved.meta.changes?json({order}):fail('ยังสร้างรายการไม่ได้ กรุณาตรวจบัญชีและโหลดราคาใหม่',409);
  }
  if(p.action!=='order')return fail();
  if(!signed)return fail('กรุณาเข้าสู่ระบบก่อนสั่งซื้อ',401);
@@ -325,10 +346,10 @@ async function slipHandler(req:Request,id:string,identity:ReturnType<typeof iden
  const config=slipConfig();
  if(!identity.signed||!/^BK-[A-F0-9]{12}$/.test(id))return fail("กรุณาเข้าสู่ระบบ",401);
  if(!config.ready||!(await status()).enabled)return fail("ยังไม่เปิดรับชำระเงิน",503);
- const order=await db.prepare("SELECT owner,created,price,status FROM beka.orders WHERE id=? AND demo=0 AND provider_company IS NOT NULL AND provider_amount IS NOT NULL").bind(id).first<any>();
+ const order=await db.prepare("SELECT game,owner,created,price,status FROM beka.orders WHERE id=? AND demo=0 AND ((game=8901 AND provider_company IS NULL) OR (game<>8901 AND provider_company IS NOT NULL AND provider_amount IS NOT NULL))").bind(id).first<any>();
  if(!order||(!identity.admin&&order.owner!==identity.owner))return fail("ไม่พบรายการ",404);
  const receipt=await db.prepare("SELECT verified FROM beka.beka_receipts WHERE order_id=? AND price=?").bind(id,order.price).first();
- if(receipt)return json({verified:true});
+ if(receipt)return json({verified:true,manual:Number(order.game)===robloxUsernameId});
  const expired=Date.now()>Number(order.created)+1800000;
  if(req.method==="GET"){
   if(order.status!==0)return fail('รายการนี้ไม่อยู่ระหว่างรอชำระเงิน',409);
@@ -349,6 +370,15 @@ async function slipHandler(req:Request,id:string,identity:ReturnType<typeof iden
   const response=await fetch(config.origin+"/api/verify-slip/qr-image/info",{method:"POST",headers:{Authorization:"Bearer "+config.secret},body:form,redirect:"manual",signal:AbortSignal.timeout(13000)});
   const result=await response.json() as any;
   if(Date.now()>Number(order.created)+1800000||!response.ok||String(result.code)!=="200200"||!verifiedSlip(result.data,Number(order.price),Number(order.created),Date.now()))return fail("ยังยืนยันสลิปไม่ได้ กรุณาติดต่อร้านพร้อมเลขออเดอร์ ห้ามโอนซ้ำ",422);
+  if(Number(order.game)===robloxUsernameId){
+   const queued=await db.locked(id,db.prepare(`WITH paid AS (
+    INSERT INTO beka.beka_receipts(order_id,trans_ref,price,transferred,verified)
+    SELECT id,?,price,?,? FROM beka.orders WHERE id=? AND owner=? AND game=8901 AND price=? AND status=0 AND demo=0 AND provider_company IS NULL
+    ON CONFLICT DO NOTHING RETURNING order_id)
+    UPDATE beka.orders SET status=1 FROM paid WHERE orders.id=paid.order_id AND orders.status=0`)
+    .bind(result.data.transRef,slipTimestamp(result.data.dateTime,Number(order.created)),Date.now(),id,identity.owner,order.price));
+   return queued.meta.changes?json({verified:true,manual:true}):fail('สลิปซ้ำหรือสถานะเปลี่ยน กรุณาตรวจรายการเดิม ห้ามโอนซ้ำ',409);
+  }
   const r=await db.locked(id,db.prepare("INSERT INTO beka.beka_receipts(order_id,trans_ref,price,transferred,verified) SELECT id,?,price,?,? FROM beka.orders WHERE id=? AND owner=? AND price=? AND status=0 AND demo=0 ON CONFLICT DO NOTHING").bind(result.data.transRef,slipTimestamp(result.data.dateTime,Number(order.created)),Date.now(),id,identity.owner,order.price));
   if(!r.meta.changes)return fail("สลิปซ้ำหรือสถานะเปลี่ยน กรุณาติดต่อร้าน ห้ามโอนซ้ำ",409);
   try{await submit(id,'auto-slip2go')}catch{return json({verified:true,review:true})}
