@@ -101,10 +101,10 @@ for(const [id,code,name,pattern,servers,entries] of definitions){
  const label=pattern==='riot'?'Riot ID (ชื่อ#แท็ก)':code==='MPS-RE'?'ID และรหัส 10 หลัก':code==='ROO'?'ID 8 ตัวอักษร':code==='RAINBOW6'?'Ubisoft ID (UUID)':'UID';
  if(id>=100)games.push(game(id,name,code,Object.keys(types).find(t=>types[t].split(' ').includes(code))||'RPG','',[],[],[],label));
 }
-const cardBrands:[number,string,string][]=[[9001,"RIOT","Riot Prepaid Card"],[9002,"ROBLOX","Roblox Gift Card"],[9003,"STEAM","Steam Wallet Code"],[9004,"ASIASOFT","@CASH"],[9005,"PSN","PlayStation Store"],[9006,"LINE","LINE PREPAID CARD"],[9007,"BNET","Battle.net Gift Card"]];
+const cardBrands:[number,string,string][]=[[9001,"RIOT","Riot Prepaid Card"],[9002,"ROBLOX","Roblox Gift Card"],[9003,"STEAM","Steam Wallet Code"],[9004,"ASIASOFT","@CASH"],[9005,"PSN","PlayStation Store"],[9006,"LINE","LINE PREPAID CARD"],[9007,"BNET","Battle.net Gift Card"],[9008,"TMN","บัตรเงินสดทรูมันนี่"],[9009,"STARBUCKS","Starbucks e-Coupon"]];
 for(const [id,brand,name] of cardBrands){
  extended[id]={code:'PIN_'+brand,format:'cashcard',servers:[],products:[]};
- games.push(game(id,name,brand,'บัตรเติมเกม','',[],[],[],'ประเภทสินค้า'));
+ games.push(game(id,name,brand,'บัตรเงินสด','',[],[],[],'ประเภทสินค้า'));
 }
 export const isGameCard=(id:number)=>cardBrands.some(row=>row[0]===id);
 export const cardTitle=(amount:number)=>'บัตร '+amount.toLocaleString('en-US')+' บาท';

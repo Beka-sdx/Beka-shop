@@ -19,7 +19,7 @@ const questions=[
  ['ใส่ไอดีผิดต้องทำอย่างไร','เปิดรายการของฉัน เลือกรายการที่ยังไม่ได้โอนเงิน แล้วยกเลิกเพื่อทำรายการใหม่ ถ้าเริ่มดำเนินการแล้ว ให้ติดต่อร้านทาง LINE ทันทีพร้อมเลขรายการ'],
  ['ดูสถานะการเติมเกมได้ที่ไหน','เข้าสู่ระบบด้วยบัญชีเดิม เปิดบัญชีของฉัน แล้วเลือกประวัติการเติม กดรีเฟรชเพื่อดูสถานะล่าสุด หากพบปัญหาให้ส่งเลขรายการทาง LINE']
 ];
-function message(o:Order){return [o.demo?'รายการตัวอย่าง':isGameCard(o.game)?'รายการบัตรเติมเกม':'รายการเติมเกม',o.id,byId(o.game).name,isGameCard(o.game)?o.item:packLabel(o.item),!isGameCard(o.game)&&byId(o.game).label+' '+o.uid,o.region&&(extra(o.game)+' ')+o.region,!o.demo&&'ราคา '+money(o.price)].filter(Boolean).join('\n')}
+function message(o:Order){return [o.demo?'รายการตัวอย่าง':isGameCard(o.game)?'รายการบัตรเงินสด':'รายการเติมเกม',o.id,byId(o.game).name,isGameCard(o.game)?o.item:packLabel(o.item),!isGameCard(o.game)&&byId(o.game).label+' '+o.uid,o.region&&(extra(o.game)+' ')+o.region,!o.demo&&'ราคา '+money(o.price)].filter(Boolean).join('\n')}
 const link=(s:string)=>s===initial.line?'https://lin.ee/q1OoHBB':'https://line.me/R/ti/p/'+encodeURIComponent(s);
 
 const normal=(s:string)=>s.toLowerCase().replace(/[\s:.-]/g,'');
@@ -169,7 +169,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
    Provider(v.provider);IP(v.provider.link.ip);Host(v.provider.link.host);Notice(v.notice||'')
   })
  }
- const titles={catalog:chosen&&isGameCard(chosen.id)?'สถานะบัตรเติมเกม':'สถานะเกม',relay:'เชื่อมต่อ wePAY',pay:'ยืนยันการใช้เครดิต wePAY',guide:'วิธีเติมเกม',help:'คำถามที่พบบ่อย',select:isGameCard(game.id)?'ซื้อบัตรเติมเกม':'เติมเกม',review:'ตรวจสอบรายการ',history:'รายการของฉัน',receipt:'รายละเอียดรายการ',menu:'เมนู',setup:'ตั้งค่าร้าน',manage:'จัดการออเดอร์',cancel:'ยืนยันการยกเลิก',confirm:'ยืนยันสถานะ'};
+ const titles={catalog:chosen&&isGameCard(chosen.id)?'สถานะบัตรเงินสด':'สถานะเกม',relay:'เชื่อมต่อ wePAY',pay:'ยืนยันการใช้เครดิต wePAY',guide:'วิธีเติมเกม',help:'คำถามที่พบบ่อย',select:isGameCard(game.id)?'ซื้อบัตรเงินสด':'เติมเกม',review:'ตรวจสอบรายการ',history:'รายการของฉัน',receipt:'รายละเอียดรายการ',menu:'เมนู',setup:'ตั้งค่าร้าน',manage:'จัดการออเดอร์',cancel:'ยืนยันการยกเลิก',confirm:'ยืนยันสถานะ'};
  const details=(g:Game,id:string,zone:string,item:string,price:number,demo:boolean)=><div className="details"><div className="selectedGame"><img src={g.id>=100?'/mascot.webp':'/games/'+g.id+'.webp'} alt=""/><div><b>{g.name}</b><p>{isGameCard(g.id)?item:packLabel(item)}</p></div></div>{!isGameCard(g.id)&&<div>{g.label}<b>{id}</b></div>}{zone&&<div>{extra(g.id)}<b>{zone}</b></div>}<div>{demo?'ราคาตัวอย่าง':'ยอดรวม'}<strong>{money(price)}</strong></div></div>;
  const reset=()=>{T(0);Q('');C('')};
  return <>
@@ -197,11 +197,11 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  <button className="prev" onClick={()=>S((slide+2)%3)} aria-label="ภาพก่อนหน้า"><ChevronLeft/></button><button className="next" onClick={()=>S((slide+1)%3)} aria-label="ภาพถัดไป"><ChevronRight/></button>
  <div className="dots">{slides.map((_,i)=><button key={i} className={i===slide?'chosen':''} onClick={()=>S(i)} aria-label={'ภาพที่ '+(i+1)} aria-pressed={slide===i}/>)}</div>
  </section>
- <div className="bar" id="games"><div className="tabs" style={{flexWrap:"wrap"}}>{['เกมทั้งหมด','ยอดนิยม','รายการโปรด','บัตรเติมเกม'].map((v,i)=><button key={v} aria-pressed={tab===i} onClick={()=>{reset();T(i)}}>{[<Gamepad2 key="game"/>,<Flame key="hot"/>,<Heart key="fav"/>,<CreditCard key="pin"/>][i]}{v}</button>)}</div>
+ <div className="bar" id="games"><div className="tabs" style={{flexWrap:"wrap"}}>{['เกมทั้งหมด','ยอดนิยม','รายการโปรด','บัตรเงินสด'].map((v,i)=><button key={v} aria-pressed={tab===i} onClick={()=>{reset();T(i)}}>{[<Gamepad2 key="game"/>,<Flame key="hot"/>,<Heart key="fav"/>,<CreditCard key="pin"/>][i]}{v}</button>)}</div>
  <div className="filters"><label className="search"><Search/><input type="search" value={q} placeholder={cardTab?'ค้นหาบัตร...':'ค้นหาเกม...'} aria-label={cardTab?'ค้นหาบัตร':'ค้นหาเกม'} onChange={e=>Q(e.target.value)}/></label>
  {!cardTab&&<label className={'filter '+(cat?'filterOn':'')}><SlidersHorizontal/><span>{cat||'ประเภทเกม'}</span><ChevronDown size={16}/><select aria-label="ประเภทเกม" value={cat} onChange={e=>C(e.target.value)}><option value="">ทุกประเภท</option>{groups.filter(t=>allGames.some(g=>g.category===t)).map(t=><option key={t}>{t}</option>)}</select></label>}</div></div>
  {!ready&&error&&<p className="error">{error} <button onClick={setup}>ลองใหม่</button></p>}
- <div className="wp-info" role="status"><strong>{catalog?(cardTab?'บัตรเติมเกม ':tab?'พบ ':'ทั้งหมด ')+visible.length+(cardTab?' แบรนด์':tab?' รายการ':' เกม'):feedError?'โหลดเกมไม่สำเร็จ กำลังลองใหม่':'กำลังโหลดเกม…'}</strong>{catalog&&<span>{feedError?'ข้อมูลสำรอง · ':'อัปเดต '}{new Date(catalog.time).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} น.</span>}</div>
+ <div className="wp-info" role="status"><strong>{catalog?(cardTab?'บัตรเงินสด ':tab?'พบ ':'ทั้งหมด ')+visible.length+(cardTab?' แบรนด์':tab?' รายการ':' เกม'):feedError?'โหลดเกมไม่สำเร็จ กำลังลองใหม่':'กำลังโหลดเกม…'}</strong>{catalog&&<span>{feedError?'ข้อมูลสำรอง · ':'อัปเดต '}{new Date(catalog.time).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} น.</span>}</div>
  <div className="grid">{visible.map((g,i)=><article key={g.id}>
  <button className="card" onClick={()=>openGameForm(g)}><div className="cover">{isGameCard(g.id)?<div style={{height:'100%',width:'100%',display:'grid',placeContent:'center',justifyItems:'center',gap:8,color:'white',background:'linear-gradient(140deg,#00463c,#00a282)'}}><CreditCard size={40}/><b>{g.code.slice(4)}</b></div>:g.original&&g.id<100?<img src={g.id>=100?'/mascot.webp':'/games/'+g.id+'.webp'} loading={i<6?'eager':'lazy'} alt=""/>:<FeedCover name={g.name} id={g.id}/>}</div>
  <div className="caption"><b>{g.name}</b><div>{g.lowest!=null?<>เริ่มต้น <strong>{money(g.lowest)}</strong></>:isGameCard(g.id)&&!g.items.some(x=>x.active)?'บัตรหมด':g.items.some(x=>x.amount>0)?'ปิดชั่วคราว':'รออัปเดตราคา'}</div></div></button>
@@ -229,7 +229,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  </>:<p>รายการเปลี่ยนแปลงแล้ว กรุณาเลือกเกมใหม่</p>)}
  {view==='select'&&<form onSubmit={e=>{e.preventDefault();if(!validReference(game,uid,region))return E('ตรวจสอบ '+game.label+(region?' และ'+extra(game.id):'')+' ให้ตรงกับข้อมูลในเกม');if(!selected||!showPrice(index))return E('กรุณาเลือกแพ็กเกจ');go('review')}}>
  <div className="selectedGame"><img src={game.id>=100?'/mascot.webp':'/games/'+game.id+'.webp'} alt=""/><div><h3>{game.name}</h3><p>{game.category}</p></div></div>
- {isGameCard(game.id)?<p className="note">บัตรดิจิทัลสำหรับนำรหัสไปเติมเอง เมื่อสำเร็จ เปิดดูรหัสได้ใน “รายการของฉัน”</p>:<>
+ {isGameCard(game.id)?<p className="note">บัตรดิจิทัลสำหรับนำรหัสไปใช้งานเอง เมื่อสำเร็จ เปิดดูรหัสได้ใน “รายการของฉัน”</p>:<>
  {known&&<button className="btn soft savedplayer" type="button" onClick={()=>{U(known.uid);R(known.region);E('')}}>ใช้ไอดีที่บันทึก · {known.uid} {known.region}</button>}
  <div className="fields"><label>{game.label}<input required value={uid} inputMode={game.id>=100||game.label==='Player Tag'?'text':'numeric'} maxLength={40} onChange={e=>U(e.target.value.trimStart())} placeholder={'กรอก '+game.label}/></label>
  {secondField(game.id)?<label>{extra(game.id)}<input required inputMode={game.id===4?"numeric":"text"} maxLength={20} value={region} onChange={e=>R(e.target.value.trim())} placeholder={"กรอก "+extra(game.id)}/></label>:game.regions.length>0&&<label>เซิร์ฟเวอร์<select required value={region} onChange={e=>R(e.target.value)}><option value="">เลือกเซิร์ฟเวอร์</option>{game.regions.map(z=><option key={z}>{z}</option>)}</select></label>}</div>
