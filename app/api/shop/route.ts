@@ -2,7 +2,7 @@ import {database,db} from '../database';
 import {ensure,personal,memberAction,dashboard} from './members';
 import {env} from "cloudflare:workers";
 import {status,setRoute,testRoute,balance,submit,lookup,checkSource,liveTitle,ProviderError} from '../wepay/provider';
-import {games,initial,live,packs,validReference,service,type Options} from "../../catalog";
+import {isGameCard,cardTitle,games,initial,live,packs,validReference,service,type Options} from "../../catalog";
 export const dynamic="force-dynamic";
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
 const fail=(error="ข้อมูลไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง",status=400)=>json({error},status);
@@ -65,6 +65,14 @@ async function handlePOST(req:Request){
  const raw=await req.text();if(raw.length>180000)return fail();
  let p;try{p=JSON.parse(raw)}catch{return fail()}
  if(!p||typeof p!=='object')return fail();
+ if(p.action==='card_reveal'){
+  if(!signed||req.headers.get('origin')!==new URL(req.url).origin||typeof p.id!=='string'||!/^BK-[A-F0-9]{12}$/.test(p.id))return fail('กรุณาเข้าสู่ระบบด้วยบัญชีผู้ซื้อ',403);
+  const row=await db.prepare(`SELECT d.ref1,d.ref2 FROM beka.game_card_delivery d
+   JOIN beka.orders o ON o.id=d.order_id JOIN beka.wepay_jobs j ON j.order_id=o.id AND j.transaction_id=d.transaction_id
+   JOIN beka.beka_receipts r ON r.order_id=o.id AND r.price=o.price
+   WHERE o.id=? AND o.owner=? AND o.demo=0 AND o.status=2 AND j.state='success'`).bind(p.id,owner).first<{ref1:string,ref2:string}>();
+  return row?json({cardRefs:[row.ref1,row.ref2]}):fail('ไม่พบรหัสบัตรสำหรับบัญชีนี้',404);
+ }
  if(p.action==='payment_read'||p.action==='payment_save'){
   if(!admin||req.headers.get('origin')!==new URL(req.url).origin)return fail('เฉพาะแอดมิน',403);
   return p.action==='payment_read'?json({payment:await paymentAt()}):savePayment(p);
@@ -116,6 +124,7 @@ async function handlePOST(req:Request){
 
  }
  if(p.action==='update'&&admin&&[1,2,3].includes(p.status)){
+  if(p.status!==3&&await db.prepare("SELECT 1 FROM beka.orders WHERE id=? AND left(provider_company,4)='PIN_'").bind(p.id).first())return fail('กรุณาตรวจผลบัตรจากผู้ให้บริการ',409);
   const res=await db.locked(p.id,db.prepare("UPDATE beka.orders SET status=? WHERE id=? AND status IN (0,1) AND NOT EXISTS (SELECT 1 FROM beka.beka_receipts WHERE order_id=orders.id AND ?=3) AND NOT EXISTS (SELECT 1 FROM beka.wepay_jobs WHERE order_id=orders.id)").bind(p.status,p.id,p.status))
   return res.meta.changes?json({ok:true}):fail('สถานะเปลี่ยนไปแล้ว กรุณาโหลดใหม่')
  }
@@ -281,22 +290,38 @@ function normalizeFeed(input:WCompany[]){
   return {code,name:cleanText(c.company_name),items,servers:servers.map(x=>cleanText(x.name))};
  });
 }
+function combinedFeed(data:{gtopup:WCompany[],cashcard?:WCompany[]}){
+ const entries=normalizeFeed(data.gtopup).filter(e=>!e.code.startsWith('PIN_'));
+ const cards=Array.isArray(data.cashcard)?data.cashcard:[];
+ for(const g of games.filter(g=>isGameCard(g.id))){
+  const code=service(g.id)!.code;
+  const matches=cards.filter(c=>c&&'PIN_'+c.company_id===code);
+  if(matches.length!==1||!Array.isArray(matches[0].denomination))continue;
+  const rows=matches[0].denomination;
+  const items=rows.filter(d=>d&&validBaht(d.price)&&Number.isInteger(d.price)&&rows.filter(x=>x?.price===d.price).length===1).map(d=>{
+   const active=d.product_availability===true,title=cardTitle(d.price);
+   return {amount:d.price,title,label:title,active,reviewed:true};
+  }).sort((a,b)=>Number(b.active)-Number(a.active)||a.amount-b.amount);
+  if(items.length)entries.push({code,name:g.name,items,servers:[]});
+ }
+ return entries;
+}
 async function partnerCatalog(){
- const key='gtopup-feed-v3',now=Date.now();
+ const key='gtopup-feed-v4',now=Date.now();
  const read=async()=>{const raw=await db.prepare('SELECT value FROM beka.shop_settings WHERE id=?').bind(key).first<string>('value');return raw?JSON.parse(raw):null};
  const previous=await read();
  if(previous&&now-previous.time<300000)return json(previous);
  const source=await db.prepare("SELECT value FROM beka.shop_settings WHERE id='gtopup-source-v1'").first<string>('value');
  const stored=source?JSON.parse(source):null;
- const cached=stored&&(!previous||stored.time>previous.time)?{time:stored.time,entries:normalizeFeed(stored.data.gtopup)}:previous;
+ const cached=stored&&(!previous||stored.time>previous.time)?{time:stored.time,entries:combinedFeed(stored.data)}:previous;
  if(cached&&now-cached.time<300000)return json(cached);
  const lock=await db.prepare("INSERT INTO beka.shop_settings AS s(id,value) VALUES ('gtopup-refresh-ms',?) ON CONFLICT(id) DO UPDATE SET value=excluded.value WHERE s.value::bigint < ?").bind(String(now),now-20000).run();
  if(lock.meta.changes){
   try{
    const res=await fetch('https://nubnurdknklcanhuqtqn.supabase.co/functions/v1/beka-game-catalog',{redirect:'manual',signal:AbortSignal.timeout(11000)});
    if(!res.ok)throw Error('Unavailable');
-   const payload=await res.json() as {time:number,data:{gtopup:WCompany[]}};
-   const fresh={time:payload.time,entries:normalizeFeed(payload.data.gtopup)};
+   const payload=await res.json() as {time:number,data:{gtopup:WCompany[],cashcard?:WCompany[]}};
+   const fresh={time:payload.time,entries:combinedFeed(payload.data)};
    await db.prepare('INSERT INTO beka.shop_settings(id,value) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET value=excluded.value').bind(key,JSON.stringify(fresh)).run();
    return json({...fresh,stale:now-fresh.time>300000});
   }catch(e){console.warn('wePAY feed refresh failed',e instanceof Error?e.name:'unknown')}
