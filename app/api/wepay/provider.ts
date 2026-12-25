@@ -1,8 +1,8 @@
 import {db} from '../database';
 import {env} from 'cloudflare:workers';
-import {service,ref,type Order} from '../../catalog';
+import {extraDescriptions,service,ref,type Order} from '../../catalog';
 import raw from './descriptions.json';
-const descriptions:Record<string,Record<string,string>>=raw;
+const descriptions:Record<string,Record<string,string>>={...raw,...extraDescriptions};
 const endpoint='https://www.wepay.in.th/client_api.json.php';
 const callback='https://beka-shop.nakamuralove24.workers.dev/api/wepay/callback';
 type Job={order_id:string,state:string,dest_ref:string,transaction_id:string|null};
@@ -64,7 +64,7 @@ export async function checkSource(game:number){
  const entries=(await res.json() as {data:{gtopup:Company[]}}).data.gtopup;
  const company=entries.find(c=>c.company_id===s.code);
  if(!company||company.refs_format.ref1!==s.format||s.servers.some(a=>!company.gameservers.some(b=>a.name===b.name&&a.value===b.value)))throw new ProviderError('ข้อมูลบริการเปลี่ยนไป กรุณาตรวจสอบรหัสและเซิร์ฟเวอร์กับ wePAY');
- const amounts=s.products.filter(d=>d.available&&company.denomination.some(p=>p.product_availability===true&&p.price===d.amount&&descriptions[s.code][String(p.price)]===p.description)).map(d=>d.amount);
+ const amounts=s.products.filter(d=>d.available&&company.denomination.some(p=>p.product_availability===true&&p.price===d.amount&&descriptions[s.code]?.[String(p.price)]===p.description)).map(d=>d.amount);
  return {amounts};
 }
 export async function submit(id:string,actor:string){
