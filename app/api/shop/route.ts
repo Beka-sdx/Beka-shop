@@ -21,7 +21,7 @@ async function settings(feed?:{entries:ReturnType<typeof normalizeFeed>,stale?:b
  const data=feed||await (await partnerCatalog()).json() as {entries?:ReturnType<typeof normalizeFeed>,stale?:boolean};
  if(!data.stale)for(const entry of data.entries||[]){
   const g=games.find(x=>service(x.id)?.code===entry.code);if(!g||pausedCodes.includes(entry.code))continue;
-  const rows=entry.items.filter(x=>x.reviewed&&x.active&&x.label).map(x=>({title:x.label,price:x.amount,amount:x.amount}));
+  const rows=entry.items.filter(x=>x.reviewed&&x.active&&x.label).map(x=>({title:x.label,price:Math.round(x.amount),amount:x.amount}));
   if(rows.length)offers[g.id]=rows;
  }
  return {line:saved.line||initial.line,offers,pausedCodes};
@@ -129,7 +129,7 @@ async function handlePOST(req:Request){
  if(!g||!Number.isInteger(p.index)||!validBaht(p.price)||typeof p.uid!=='string'||typeof p.region!=='string'||!validReference(g,p.uid,p.region))return fail();
 
  const pack=packs(g,c)[p.index];
- if((live(c)&&!c.offers[g.id])||p.demo!==!live(c)||!pack||pack.price!==p.price||pack.title!==p.item)return fail("แพ็กเกจมีการเปลี่ยนแปลง กรุณาโหลดหน้าเว็บใหม่");
+ if((live(c)&&!c.offers[g.id])||p.demo!==!live(c)||!pack||pack.price!==p.price||pack.title!==p.item||pack.amount!==p.providerAmount)return fail("แพ็กเกจมีการเปลี่ยนแปลง กรุณาโหลดหน้าเว็บใหม่");
  if(!live(c)||!slipConfig().ready||!pack.amount||!service(g.id)?.code||pack.price<=0)return fail('ร้านยังไม่เปิดรับรายการนี้',409);
  if(!(await status()).enabled)return fail('ระบบเติมเกมยังไม่เปิดใช้งาน',503);
  try{if(!(await checkSource(g.id)).offers.some(row=>row.amount===pack.amount&&row.title===pack.title))return fail('แพ็กเกจนี้ยังไม่พร้อมจำหน่าย',409)}catch{return fail('ตรวจสอบแพ็กเกจไม่ได้ กรุณาลองใหม่ภายหลัง',503)}
