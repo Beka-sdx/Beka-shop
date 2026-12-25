@@ -1,7 +1,7 @@
 "use client";
 import {useState,useEffect,useRef,type ReactNode} from 'react';
 import {Dashboard,type Result,type Me,type Player} from './dashboard';
-import {CreditCard,Eye,EyeOff,UserRound,LayoutDashboard,Gamepad2,Heart,Flame,BookOpen,SlidersHorizontal,Search,Check,ReceiptText,MessageCircle,X,ChevronDown,ChevronRight,ChevronLeft,Copy,Store,RefreshCw,CircleCheck,Headphones,Trash2,Plus,Menu,HelpCircle,Info} from 'lucide-react';
+import {Home,Settings,QrCode,Wallet,Layers,Coins,CreditCard,Eye,EyeOff,UserRound,LayoutDashboard,Gamepad2,Heart,Flame,BookOpen,SlidersHorizontal,Search,Check,ReceiptText,MessageCircle,X,ChevronDown,ChevronRight,ChevronLeft,Copy,Store,RefreshCw,CircleCheck,Headphones,Trash2,Plus,Menu,HelpCircle,Info} from 'lucide-react';
 import {isGameCard,secondField,games,steps,packs,validReference,idHint,extra,available,service,type Offer,initial,live,type Options,type Order,type Game} from './catalog';
 type Connection={link:{ip:string,host:string,observed:string,tested:number,connected:boolean},configured:boolean,enabled:boolean};
 type Panel='catalog'|'relay'|'pay'|'guide'|'select'|'review'|'history'|'receipt'|'setup'|'manage'|'help'|'menu'|'cancel'|'confirm';
@@ -30,11 +30,12 @@ async function request(path='',data?:unknown){
  if(!res.headers.get("content-type")?.includes('json'))throw Error('เชื่อมต่อร้านไม่สำเร็จ กรุณาลองอีกครั้ง');
  const value=await res.json() as Result & {cardRefs?:string[],payment:BankInfo,signed:boolean,orders:Order[],order:Order,options:Options,admin:boolean,error?:string,provider?:Connection,notice?:string,balance:number,amounts:number[]};if(!res.ok)throw Error(value.error||'ทำรายการไม่ได้ กรุณาลองอีกครั้ง');return value;
 }
-function Dialog({close,title,children}:{close:()=>void,title:string,children:ReactNode}){
+const shopMenu=[['ภาพรวม',Home],['บัญชีรับเงินและ QR',QrCode],['Slip2Go',ReceiptText],['wePAY',Wallet],['เกมและบัตรเงินสด',Gamepad2],['LINE OA',MessageCircle]] as const;
+function Dialog({close,title,children,wide}:{wide?:boolean,close:()=>void,title:string,children:ReactNode}){
  const ref=useRef<HTMLDialogElement>(null);
  useEffect(()=>{const el=ref.current!;el.showModal();document.body.style.overflow='hidden';return()=>{el.close();document.body.style.overflow=''}},[]);
- return <dialog ref={ref} aria-label={title} onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===ref.current)close()}}><section className="paper">
- <div className="dialogHead"><h2>{title}</h2><button className="icon" aria-label="ปิด" onClick={close}><X/></button></div>{children}</section></dialog>
+ return <dialog className={wide?'shop-settings':undefined} ref={ref} aria-label={title} onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===ref.current)close()}}><section className="paper">
+ <div className="dialogHead"><h2>{wide&&<Settings/>}{title}</h2><button className="icon" aria-label="ปิด" onClick={close}><X/></button></div>{children}</section></dialog>
 }
 export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'account'}){
  const [me,MeState]=useState<Me|null>(null),[revision,Revision]=useState(0);
@@ -42,6 +43,8 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
 
  const [slide,S]=useState(0),[tab,T]=useState(0),[cat,C]=useState(''),[q,Q]=useState(''),[fav,F]=useState<number[]>([]);
  const [view,V]=useState<Panel|null>(null),[game,G]=useState(games[0]),[index,I]=useState(-1),[uid,U]=useState(''),[region,R]=useState('');
+ const [pane,setPane]=useState(0);
+ const bodyRef=useRef<HTMLDivElement>(null);
  const [slipNotice,setSlipNotice]=useState('');
  const [opt,O]=useState(initial),[admin,A]=useState(false),[ready,Ready]=useState(false),[busy,B]=useState(false),[error,E]=useState(''),[copied,CopyDone]=useState(false);
  const [history,H]=useState<Order[]>([]),[current,D]=useState<Order|null>(null),[staff,Staff]=useState(false),[status,Status]=useState(0),[query,Query]=useState('');
@@ -143,7 +146,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  function orders(staffMode=false){Staff(staffMode);H([]);Query('');go(staffMode?'manage':'history');run(async()=>{H((await request(staffMode?'?history&manage':'?history')).orders)})}
  function save(){if(!selected||!showPrice(index))return;run(async()=>{const result=await request('',{action:'order',game:game.id,uid,region,index,item:selected.title,providerAmount:selected.amount,price:selected.price,demo:!isLive});refreshHub();D(result.order);Staff(false);go('receipt')})}
  function update(){if(!current)return;run(async()=>{await request('',{action:staff?'update':'cancel',id:current.id,status});refreshHub();D({...current,status});go('receipt')})}
- function manage(){const first=list[0]||games[0];setGameQuery('');setAdminCode(service(first.id)?.code||'');L(opt.line);go('setup')}
+ function manage(){setPane(0);const first=list[0]||games[0];setGameQuery('');setAdminCode(service(first.id)?.code||'');L(opt.line);go('setup')}
  function saveSettings(code?:string){run(async()=>{const v=await request('',{action:'settings',options:{line:newLine.trim()||initial.line,code,paused:code?!isPaused(code):undefined}});O(v.options);Saved(true);refreshCatalog(n=>n+1)})}
 
 
@@ -211,7 +214,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  <section className="support"><img src="/mascot.webp" alt=""/><div><h2>พบปัญหาหรือต้องการติดตามข่าวสาร?</h2><p>แจ้งปัญหาพร้อมเลขรายการ หรือติดตามข่าวสารร้านผ่าน LINE</p></div>{contact}</section>
  </main>}
  <footer><div className="wrap bottom"><b>© BEKA SHOP</b><a href="/account" onClick={e=>{if(!me){e.preventDefault();openMember()}}}>บัญชีของฉัน</a>{admin&&<a href="/admin">หลังบ้าน</a>}<button onClick={()=>go('guide')}>วิธีเติมเกม</button><button onClick={()=>go('help')}>คำถามที่พบบ่อย</button>{admin&&<><button onClick={()=>openLink()}>ตั้งค่า IP wePAY</button><button onClick={manage}><Store size={18}/>จัดการร้าน</button><button onClick={()=>orders(true)}>จัดการออเดอร์</button></>}</div></footer>
- {view&&<Dialog key={view} title={titles[view]} close={()=>!busy&&go(null)}>
+ {view&&<Dialog wide={view==='setup'} key={view} title={titles[view]} close={()=>!busy&&go(null)}>
  {view==='menu'&&<div className="menu"><a className="menuitem" href="/account" onClick={e=>{if(!me){e.preventDefault();openMember()}}}>{me?<><img src={me.avatar||'/pup.webp'} alt="" style={{width:30,height:30,borderRadius:'50%',objectFit:'cover',background:'#fff',flexShrink:0}}/><b style={{overflowWrap:'anywhere'}}>{me.nickname}</b></>:<><UserRound/>เข้าสู่ระบบ</>}</a>{admin&&<a className="menuitem" href="/admin"><LayoutDashboard/>เข้าหลังบ้าน</a>}{histButton}<button onClick={()=>go('guide')}><BookOpen/>วิธีเติมเกม</button><button onClick={()=>go('help')}><HelpCircle/>คำถามที่พบบ่อย</button>{admin&&<><button onClick={()=>openLink()}><SlidersHorizontal/>ตั้งค่า IP wePAY</button><button onClick={manage}><Store/>จัดการร้าน</button></>}{contact}</div>}
  {view==='guide'&&<><ol>{['เลือกเกมที่ต้องการเติม','กรอกไอดีผู้เล่นและเลือกเซิร์ฟเวอร์ให้ถูกต้อง','เลือกแพ็กเกจ ตรวจสอบข้อมูล แล้วบันทึกรายการ','โอนตามยอดในหน้าชำระเงิน ตรวจชื่อผู้รับก่อนยืนยัน','แนบสลิปในรายการเดิมภายใน 30 นาที เมื่อตรวจผ่าน ระบบจะส่งเติมอัตโนมัติ','เช็กสถานะได้ที่ “รายการของฉัน”'].map(x=><li key={x}>{x}</li>)}</ol><button className="btn primary wide" onClick={browse}>เลือกเกมเลย</button></>}
  {view==='help'&&<>{questions.map(([a,b])=><details key={a}><summary>{a}</summary><p>{b}</p></details>)}<div className="row"><Headphones/>แจ้งปัญหา{contact}</div></>}
@@ -292,19 +295,34 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  <button className="btn soft wide" disabled={busy} onClick={manage}>กลับไปจัดการร้าน</button>
  </div>}
  {view==='setup'&&admin&&<>
- <PaymentSetup/>
- <section className="partner"><div className="row"><b>Slip2Go</b><span className="badge">{salesOpen?'เปิดรับชำระเงิน':'ยังไม่เปิดรับชำระเงิน'}</span></div>
- <button type="button" className="btn soft wide" disabled={busy} onClick={()=>{setSlipNotice('');run(async()=>{const result=await request('',{action:'slip_info'});setSlipNotice(result.notice||'ยังไม่ได้รับข้อมูลบัญชี')})}}><RefreshCw size={17}/>ตรวจการเชื่อมต่อและโควตา Slip2Go</button>
- <p role="status">{slipNotice||'ตรวจบัญชี API เท่านั้น ไม่มีการส่งรูปสลิปหรือเติมเกม'}</p></section>
- <section className="partner"><div className="row"><b>wePAY</b><span className="badge">{provider.enabled?'เปิดใช้เครดิตจริง':provider.configured?'ตรวจสอบบัญชีเท่านั้น':'ยังไม่ได้ตั้งค่าบัญชี'}</span></div>
- <button className="btn soft wide" onClick={()=>openLink()}><SlidersHorizontal size={18}/>ตั้งค่า IP wePAY{route.ip?' · '+route.ip:''}</button>
- {provider.configured?<button className="btn soft wide" disabled={busy} onClick={()=>run(async()=>Balance((await request('',{action:'balance'})).balance))}>เช็กเครดิต{balance!==null&&' · '+money(balance)}</button>:<p>ดูรายการสินค้าได้ การเติมจริงต้องตั้งค่าบัญชีที่เซิร์ฟเวอร์และเปิดรับผลจาก wePAY ก่อน</p>}</section>
- <div className="row"><b>{catalog?'wePAY · '+directGames.length+' เกม · บัตร '+giftCards.length+' แบรนด์':feedError?'โหลดเกมไม่สำเร็จ':'กำลังโหลดเกม…'}</b><button className="btn soft" onClick={()=>orders(true)}>จัดการออเดอร์</button></div>
- <section className="partner" style={{minWidth:0}}>
+ <div className="shop-layout">
+ <div className="shop-menu" role="group" aria-label="หมวดตั้งค่าร้าน">
+ {shopMenu.map(([name,Icon],i)=><button key={name} aria-pressed={pane===i} onClick={()=>{setPane(i);Saved(false);E('');bodyRef.current?.scrollTo(0,0)}}><Icon size={21}/>{name}</button>)}
+ </div>
+ <div className="shop-body" ref={bodyRef}>
+ <div className="shop-title"><h3>{pane===0?'ภาพรวมร้านค้า':shopMenu[pane][0]}</h3>
+ <button className="btn" onClick={()=>orders(true)}><Layers size={18}/>จัดการออเดอร์</button></div>
+ <div hidden={pane!==1}><PaymentSetup/></div>
+ {[0,2,3].includes(pane)&&<div className={pane===0?'shop-services':'shop-single'}>
+ {pane!==3&&<section className="shop-service"><div className="shop-brand"><i><ReceiptText/></i><div><h4>Slip2Go</h4><span className={(salesOpen)?'online':''}>{(salesOpen)&&<CircleCheck size={16}/>}{salesOpen?'เปิดรับชำระเงิน':'ยังไม่เปิดรับชำระเงิน'}</span></div>
+ {pane===0&&<button aria-label="ตั้งค่า Slip2Go" onClick={()=>setPane(2)}><Settings size={20}/></button>}</div>
+ <p role="status">{slipNotice||'ตรวจบัญชี API เท่านั้น ไม่มีการส่งรูปสลิปหรือเติมเกม'}</p>
+  <button type="button" className="btn primary wide" disabled={busy} onClick={()=>{setSlipNotice('');run(async()=>{const result=await request('',{action:'slip_info'});setSlipNotice(result.notice||'ยังไม่ได้รับข้อมูลบัญชี')})}}><RefreshCw size={17}/>ตรวจสอบโควตา</button></section>}
+ {pane!==2&&<section className="shop-service"><div className="shop-brand"><i><Wallet/></i><div><h4>wePAY</h4><span className={(provider.enabled)?'online':''}>{(provider.enabled)&&<CircleCheck size={16}/>}{provider.enabled?'เปิดใช้เครดิตจริง':provider.configured?'ตรวจสอบบัญชีเท่านั้น':'ยังไม่ได้ตั้งค่าบัญชี'}</span></div>
+ {pane===0&&<button aria-label="ตั้งค่า wePAY" onClick={()=>setPane(3)}><Settings size={20}/></button>}</div>
+  <button className="shop-ip" onClick={()=>openLink()}><SlidersHorizontal size={18}/>ตั้งค่า IP wePAY{route.ip?' · '+route.ip:''}</button>
+  {provider.configured?<button className="btn primary wide" disabled={busy} onClick={()=>run(async()=>Balance((await request('',{action:'balance'})).balance))}><Coins size={18}/>เช็กเครดิต{balance!==null&&' · '+money(balance)}</button>:<p>ดูรายการสินค้าได้ การเติมจริงต้องตั้งค่าบัญชีที่เซิร์ฟเวอร์และเปิดรับผลจาก wePAY ก่อน</p>}</section>}
+ </div>}
+ {pane===0&&<section className="shop-summary">
+ <div className="row"><h4><Gamepad2/>เกมและบัตรเงินสด</h4><button type="button" className="btn soft" onClick={()=>refreshCatalog(n=>n+1)}><RefreshCw size={16}/>โหลดใหม่</button></div>
+ <div className="shop-stats">{[[directGames.length,'เกมทั้งหมด'],[salesOpen&&isLive&&!feedError?readyGames:0,'เกมพร้อมขาย'],[giftCards.length,'แบรนด์บัตร']].map(([value,label])=><div key={label}><strong>{catalog?value:'–'}</strong>{label}</div>)}</div>
+ <p role="status">{feedError?'โหลดข้อมูลไม่ได้ · หยุดรับออเดอร์ชั่วคราว':catalog?'อัปเดตทุก 5 นาที':'กำลังโหลดข้อมูล…'}</p>
+ </section>}
+ {pane===4&&<>
+  <section className="partner" style={{minWidth:0}}>
  <div className="row"><b>{feedError?'ข้อมูลสำรอง':catalog?'อัปเดต '+new Date(catalog.time).toLocaleTimeString('th-TH',{timeZone:'Asia/Bangkok'})+' น.':'wePAY'}</b><button type="button" className="btn soft" onClick={()=>refreshCatalog(n=>n+1)}><RefreshCw size={16}/>โหลดใหม่</button></div>
  {catalog&&<p>ตั้งราคาแล้ว {isLive?list.length:0} เกม · พร้อมรับออเดอร์ {salesOpen&&isLive&&!feedError?readyGames:0} เกม · บัตร {salesOpen&&isLive&&!feedError?giftCards.filter(accepts).length:0} แบรนด์</p>}
  <p>{feedError?'ใช้ข้อมูลสำรอง · หยุดรับออเดอร์จนกว่าจะเชื่อมต่อได้':'ซิงก์ราคาและสถานะขายตาม wePAY อัตโนมัติทุกประมาณ 5 นาที · ตรวจซ้ำก่อนรับออเดอร์และส่งเติม'}</p></section>
- <label>LINE OA ID<input value={newLine} onChange={e=>L(e.target.value)} placeholder="@999zgyar"/></label><button type="button" className="btn soft wide" disabled={busy} onClick={()=>saveSettings()}>บันทึก LINE OA</button>
  <label>ค้นหาเกม wePAY<input type="search" placeholder="ชื่อเกมหรือรหัส wePAY" value={gameQuery} disabled={busy} onChange={e=>queryGames(e.target.value)}/></label>
  {catalog&&<label>เลือกเกมหรือบัตร ({matchesQuery.length} รายการ)<select aria-label="เลือกเกมหรือบัตร" style={{maxWidth:'100%',minWidth:0}} disabled={busy||!matchesQuery.length} value={selectedEntry?.code||''} onChange={e=>changeProduct(allGames.find(g=>g.code===e.target.value))}>{matchesQuery.map(g=><option key={g.code} value={g.code}>{g.name} · {g.code} · {feedError?'ข้อมูลสำรอง':isPaused(g.code)?'ร้านพักขาย':accepts(g)&&isLive&&salesOpen?'พร้อมขาย':!g.items.some(x=>x.active)?'wePAY ปิดขาย':'ดูราคา'}</option>)}</select></label>}
  {catalog&&!selectedEntry&&<p role="status">ไม่พบเกมที่ค้นหา</p>}
@@ -317,7 +335,10 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  <details key={selectedEntry.code} open><summary>ราคาและสถานะจาก wePAY</summary><div style={{maxHeight:300,overflowY:'auto'}}>
  {selectedEntry.items.map((x,i)=><div className="row" key={i} style={{borderBottom:'1px solid #dbeae6',padding:'9px 0',gap:12}}><div style={{minWidth:0}}>{packLabel(x.title||selectedEntry.name)}<br/><small>{!x.active?'งดให้บริการ':!x.reviewed?'รอตรวจสอบแพ็กเกจ':x.index>=0?'ราคาขาย '+money(x.price):'ยังไม่เปิดขาย'}</small></div><b style={{whiteSpace:'nowrap'}}>{money(x.index>=0?x.price:x.amount)}</b></div>)}
  {!selectedEntry.items.length&&<p>ไม่มีแพ็กเกจจาก wePAY</p>}</div></details></section>}
- {saved&&<p className="note"><CircleCheck/>บันทึกการตั้งค่าแล้ว</p>}</>}
+ </>}
+ {pane===5&&<section className="partner"> <label>LINE OA ID<input value={newLine} onChange={e=>L(e.target.value)} placeholder="@999zgyar"/></label><button type="button" className="btn soft wide" disabled={busy} onClick={()=>saveSettings()}>บันทึก LINE OA</button></section>}
+ {saved&&<p className="note"><CircleCheck/>บันทึกการตั้งค่าแล้ว</p>}
+ </div></div></>}
 
 
 
@@ -362,7 +383,7 @@ function PaymentSetup(){
  const [data,setData]=useState<BankInfo|null>(null),[note,setNote]=useState('กำลังโหลดข้อมูล…'),[busy,setBusy]=useState(false),[confirming,confirm]=useState(false);
  useEffect(()=>{request('',{action:'payment_read'}).then(r=>{setData(r.payment);setNote('')}).catch(e=>setNote(e.message))},[]);
  function change(d:BankInfo){setData(d);confirm(false);setNote('')}
- return <details className="partner"><summary style={{cursor:'pointer',fontWeight:700}}>บัญชีรับเงินและ QR ชำระเงิน</summary>
+ return <section className="partner">
  {data&&<div style={{display:'grid',gap:12,paddingTop:12}}>
  <b>ธนาคารกสิกรไทย</b><label>เลขบัญชี 10 หลัก<input disabled={busy} inputMode="numeric" maxLength={10} value={data.accountNumber} onChange={e=>change({...data,accountNumber:e.target.value.replace(/\D/g,''),qr:''})}/></label>
  <label>ชื่อบัญชีภาษาไทย<input disabled={busy} maxLength={100} value={data.accountNameTH} onChange={e=>change({...data,accountNameTH:e.target.value})}/></label>
@@ -374,7 +395,7 @@ function PaymentSetup(){
  <button type="button" disabled={busy||data.accountNumber.length!==10||data.accountNameTH.trim().length<3} className="btn primary wide" onClick={async()=>{if(!confirming){confirm(true);setNote('');return}setBusy(true);try{const r=await request('',{action:'payment_save',...data});setData(r.payment);setNote('บันทึกแล้ว · ใช้กับออเดอร์ใหม่')}catch(e){setNote((e as Error).message)}finally{setBusy(false);confirm(false)}}}>{confirming?'ยืนยันบัญชีรับเงิน':'บันทึกข้อมูลชำระเงิน'}</button>
  {confirming&&<button type="button" disabled={busy} onClick={()=>confirm(false)}>กลับไปแก้ไข</button>}
  </div>}
- <p role="status">{note}</p></details>
+ <p role="status">{note}</p></section>
 }
 function CardDelivery({id}:{id:string}){
  const [refs,setRefs]=useState<string[]>([]),[loading,setLoading]=useState(false),[error,setError]=useState('');
