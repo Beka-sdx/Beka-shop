@@ -1,10 +1,10 @@
 "use client";
-import {useEffect,useState} from 'react';
+import {useEffect,useState,useRef} from 'react';
 import {Users,ReceiptText,LayoutDashboard,Settings2,Server,Gamepad2,UserRound,Search,RefreshCw,LogOut,Wallet,Clock3,CheckCircle2,Store,Trash2,Plus,Save,ShieldCheck,PauseCircle,PlayCircle,ChevronLeft,ChevronRight} from 'lucide-react';
 import {secondField,games,steps,extra,idHint,validReference,type Order,type Game} from './catalog';
 export type Player={game:number,uid:string,region:string};
 type Member={code:string,nickname:string,joined:number,paused:number,orders:number,spent:number,last_order:number|null};
-export type Me=Omit<Member,'orders'|'spent'>&{players:Player[],mail:string,admin:boolean};
+export type Me=Omit<Member,'orders'|'spent'>&{avatar?:string|null,players:Player[],mail:string,admin:boolean};
 type Summary={todaySales:number,todayCount:number,review:number,total:number,sales:number,users:number,pending:number,done:number};
 export type Result={summary:Summary,orders:(Order&{nickname?:string,member?:string})[],members:Member[],more:boolean,me:Me};
 type Props={
@@ -24,13 +24,36 @@ export function Dashboard(p:Props){
  const [refresh,Refresh]=useState(0),[data,Data]=useState<Result|null>(null),[loading,Loading]=useState(true);
  const [error,ErrorText]=useState(''),[ok,Ok]=useState(''),[saving,Saving]=useState(false);
  const [nick,Nick]=useState(me.nickname),[pending,Pending]=useState<Member|null>(null);
+ const [photo,Photo]=useState<string|null|undefined>(undefined),[reading,Reading]=useState(false);
+ const picker=useRef<HTMLInputElement>(null),sequence=useRef(0);
+ const preview=photo===undefined?me.avatar:photo;
+ async function chooseAvatar(file:File){
+  const seq=++sequence.current;
+  ErrorText('');Ok('');Reading(true);
+  try{
+   if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>8*1024*1024)throw new Error();
+   const bitmap=await createImageBitmap(file);
+   try{
+    if(seq!==sequence.current)return;
+    const s=Math.min(bitmap.width,bitmap.height),canvas=document.createElement('canvas');
+    canvas.width=canvas.height=240;
+    const ctx=canvas.getContext('2d');if(!ctx||!s)throw new Error();
+    ctx.fillStyle='#e9faf5';ctx.fillRect(0,0,240,240);
+    ctx.drawImage(bitmap,(bitmap.width-s)/2,(bitmap.height-s)/2,s,s,0,0,240,240);
+    const data=canvas.toDataURL('image/jpeg',0.86);
+    if(data.length>100000)throw new Error();
+    Photo(data);
+   }finally{bitmap.close()}
+  }catch{if(seq===sequence.current)ErrorText('เปิดรูปไม่ได้ กรุณาเลือก JPG, PNG หรือ WebP ไม่เกิน 8 MB')}
+  finally{if(seq===sequence.current)Reading(false)}
+ }
  const [game,GameChoice]=useState(p.active[0]||games[0]),[uid,Uid]=useState(''),[region,Region]=useState('');
  const people=tab==='members',home=tab==='home',orders=tab==='orders',players=tab==='players';
  const titles:Record<string,string>={home:staff?'ภาพรวมร้าน':'บัญชีของฉัน',members:'จัดการสมาชิก',players:'ไอดีเกมของฉัน',profile:'แก้ไขโปรไฟล์',orders:staff?'จัดการออเดอร์':'ประวัติการเติมเกม'};
  const reload=()=>Refresh(v=>v+1);
  function move(t:string,query=''){
   if(t!==tab){Data(null);Loading(true)}
-  Tab(t);Q(query);Page(0);Filter('');Pending(null);ErrorText('');Ok('');Nick(me.nickname);
+  sequence.current++;Photo(undefined);Reading(false);Tab(t);Q(query);Page(0);Filter('');Pending(null);ErrorText('');Ok('');Nick(me.nickname);
   window.scrollTo({top:0});
  }
  useEffect(()=>{
@@ -46,7 +69,7 @@ export function Dashboard(p:Props){
   if(saving)return;
   Saving(true);ErrorText('');Ok('');
   try{
-   const r=await request('',body);if(r.me){p.onChange(r.me);Nick(r.me.nickname)}
+   const r=await request('',body);if(r.me){p.onChange(r.me);Nick(r.me.nickname);Photo(undefined)}
    else{Pending(null);reload()}
    Ok(message);
   }catch(e){ErrorText(err(e))}finally{Saving(false)}
@@ -59,7 +82,7 @@ export function Dashboard(p:Props){
  const list=home?data?.orders?.slice(0,5):data?.orders;
  return <main className="wrap hub">
  <aside className="sidenav">
- <div className="identity"><img src="/pup.webp" alt=""/><div><b>{me.nickname}</b><small>{me.admin?'เจ้าของร้าน':'สมาชิก'} · {me.code}</small></div></div>
+ <div className="identity"><img src={me.avatar||"/pup.webp"} style={{borderRadius:"50%",objectFit:"cover"}} alt=""/><div><b>{me.nickname}</b><small>{me.admin?'เจ้าของร้าน':'สมาชิก'} · {me.code}</small></div></div>
  <div className="sections">
  {choice('home',<LayoutDashboard/>,staff?'ภาพรวม':'บัญชีของฉัน')}
  {choice('orders',<ReceiptText/>,staff?'ออเดอร์':'ประวัติการเติม')}
@@ -110,10 +133,18 @@ export function Dashboard(p:Props){
  <span className={'pill s'+o.status}>{steps[o.status]}</span></button>)}</>}
  {!home&&(data?.more||page>0)&&<div className="pager"><button disabled={!page||loading} onClick={()=>{Page(page-1);Pending(null)}}><ChevronLeft/>ก่อนหน้า</button><button disabled={!data?.more||loading} onClick={()=>{Page(page+1);Pending(null)}}>ถัดไป<ChevronRight/></button></div>}
  </div>}
- {tab==='profile'&&<form className="box editprofile" onSubmit={e=>{e.preventDefault();change({action:'profile',nickname:nick},'บันทึกโปรไฟล์แล้ว')}}>
+ {tab==='profile'&&<form className="box editprofile" onSubmit={e=>{e.preventDefault();if(reading)return;change({action:'profile',nickname:nick,avatar:photo},'บันทึกโปรไฟล์แล้ว')}}>
  <h2>ข้อมูลสมาชิก</h2><div className="profilelines"><p><ShieldCheck size={19}/>ยืนยันอีเมลสมาชิกแล้ว</p><b>{me.mail}</b><p>{me.code} · สมัครเมื่อ {date(me.joined)}</p></div>
- <label>ชื่อที่แสดง<input value={nick} maxLength={32} required onChange={e=>{Nick(e.target.value);Ok('')}}/></label>
- <button className="btn primary" disabled={saving||!nick.trim()||nick.trim()===me.nickname}><Save size={18}/>บันทึกชื่อ</button>
+ <div style={{display:'flex',alignItems:'center',gap:16,flexWrap:'wrap',margin:'18px 0'}}>
+  <img alt="ตัวอย่างรูปโปรไฟล์" src={preview||'/pup.webp'} style={{width:88,height:88,borderRadius:'50%',objectFit:'cover',border:'3px solid #cef5e8'}}/>
+  <div><b>รูปโปรไฟล์</b><div style={{display:'flex',flexWrap:'wrap',gap:8,margin:'8px 0'}}>
+   <input type="file" hidden ref={picker} style={{display:'none'}} accept="image/jpeg,image/png,image/webp" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void chooseAvatar(file)}}/>
+   <button type="button" className="btn soft" disabled={saving||reading} onClick={()=>picker.current?.click()}>{reading?'กำลังย่อรูป…':preview?'เปลี่ยนรูป':'เลือกรูป'}</button>
+   {preview&&<button type="button" className="btn" style={{color:'#ab352b'}} disabled={saving||reading} onClick={()=>{Photo(null);Ok('');ErrorText('')}}>ลบรูป</button>}
+  </div><small>JPG, PNG หรือ WebP ไม่เกิน 8 MB · ตัดรูปจากกึ่งกลาง</small></div>
+ </div>
+  <label>ชื่อผู้ใช้ที่แสดง<input disabled={saving} value={nick} maxLength={32} required onChange={e=>{Nick(e.target.value);Ok('')}}/></label>
+ <button className="btn primary" disabled={saving||reading||!nick.trim()||(nick.trim()===me.nickname&&photo===undefined)}><Save size={18}/>บันทึกโปรไฟล์</button>
  </form>}
  {players&&<><form className="box editprofile" onSubmit={e=>{e.preventDefault();if(!validReference(game,uid,region)){ErrorText('ตรวจสอบไอดีและเซิร์ฟเวอร์ในเกม');return}change({action:'remember',game:game.id,uid,region},'บันทึกไอดี '+game.name+' แล้ว')}}>
  <h2>บันทึกไอดีสำหรับเติมครั้งถัดไป</h2><label>เกม<select value={game.id} onChange={e=>choose(gameById(+e.target.value),me.players.find(a=>a.game===+e.target.value))}>{p.active.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
