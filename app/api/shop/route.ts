@@ -1,8 +1,8 @@
 import {database,db} from '../database';
 import {ensure,personal,memberAction,dashboard} from './members';
 import {env} from "cloudflare:workers";
-import {status,setRoute,testRoute,balance,submit,lookup,checkSource,ProviderError} from '../wepay/provider';
-import {extraDescriptions,games,initial,live,packs,validReference,available,service,type Options} from "../../catalog";
+import {status,setRoute,testRoute,balance,submit,lookup,checkSource,liveTitle,ProviderError} from '../wepay/provider';
+import {games,initial,live,packs,validReference,service,type Options} from "../../catalog";
 export const dynamic="force-dynamic";
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
 const fail=(error="ข้อมูลไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง",status=400)=>json({error},status);
@@ -13,22 +13,38 @@ function ident(req:Request){
  const key=req.headers.get("x-beka-client")||"";
  return {admin,mail,signed:!!user,owner:user?'user-'+user:/^[a-f0-9-]{36}$/.test(key)?'device-'+key:""}
 }
-async function settings():Promise<Options>{
- const value=await db.prepare("SELECT value FROM beka.shop_settings WHERE id='config'").first<string>("value");
- const saved:Options & {expandedV1?:boolean}=value?JSON.parse(value):initial;
- if(saved.expandedV1)return saved;
- const offers:Options['offers']={...saved.offers};
- for(const game of games){
-  if(offers[game.id]||(value&&game.id<15))continue;
-  const rows=available(game.id).filter(a=>a.amount&&validBaht(a.amount)&&a.amount>0&&a.title.length<=64).map(a=>({...a,price:a.amount!}));
-  if(rows.length)offers[game.id]=rows;
+async function settings(feed?:{entries:ReturnType<typeof normalizeFeed>,stale?:boolean}):Promise<Options & {pausedCodes:string[]}>{
+ const raw=await db.prepare("SELECT value FROM beka.shop_settings WHERE id='config'").first<string>('value');
+ const saved=raw?JSON.parse(raw):{};
+ const pausedCodes:string[]=Array.isArray(saved.pausedCodes)?saved.pausedCodes:[];
+ const offers:Options['offers']={};
+ const data=feed||await (await partnerCatalog()).json() as {entries?:ReturnType<typeof normalizeFeed>,stale?:boolean};
+ if(!data.stale)for(const entry of data.entries||[]){
+  const g=games.find(x=>service(x.id)?.code===entry.code);if(!g||pausedCodes.includes(entry.code))continue;
+  const rows=entry.items.filter(x=>x.reviewed&&x.active&&x.label).map(x=>({title:x.label,price:x.amount,amount:x.amount}));
+  if(rows.length)offers[g.id]=rows;
  }
- return {...saved,offers};
+ return {line:saved.line||initial.line,offers,pausedCodes};
 }
+
+
+
+
+
+
+
+
+
+
+
 export const GET = database(handleGET);
 async function handleGET(req:Request){
  const identity=ident(req),{owner,admin}=identity;const query=new URL(req.url).searchParams;
- if(query.get('catalog')==='wepay')return partnerCatalog();
+ if(query.get('catalog')==='wepay'){
+  const r=await partnerCatalog();if(!r.ok)return r;
+  const data=await r.json() as {entries:ReturnType<typeof normalizeFeed>,time:number,stale?:boolean};
+  return json({...data,options:await settings(data)});
+ }
  if(query.has('slip'))return slipHandler(req,query.get('slip')||'',identity);
  if(query.has('area'))return dashboard(identity,query);
  if(query.has('history')){
@@ -80,18 +96,24 @@ async function handlePOST(req:Request){
   }catch(e){return fail(e instanceof ProviderError?e.message:'ตรวจสอบสถานะในรายการก่อนทำต่อ ห้ามส่งซ้ำ',409)}
  }
  if(p.action==='settings'&&admin){
-  const {line,offers}=p.options||{};
-  if(typeof line!=='string'||(line&&!/^@[a-zA-Z0-9._-]{2,32}$/.test(line))||!offers||typeof offers!=='object'||Array.isArray(offers))return fail("ตรวจสอบ LINE ID และแพ็กเกจ");
-  const safe:Options & {expandedV1:boolean}={line,offers:{},expandedV1:true};
-  for(const k of Object.keys(offers)){
-   const list=offers[k];if(!games.some(g=>String(g.id)===k)||!Array.isArray(list)||list.length<1||list.length>250)return fail();
-   if(!list.every(i=>i&&typeof i.title==='string'&&i.title.trim()&&i.title.length<=64&&validBaht(i.price)&&i.price>0&&i.price<=999999))return fail('ระบุชื่อและราคาไม่เกินสองตำแหน่งให้ครบทุกแพ็กเกจ');
-   const verified=available(Number(k));
-   if(list.some(i=>!i.amount||!verified.some(a=>a.amount===i.amount&&a.title===i.title)))return fail('รายการไม่ตรงกับรหัสบริการ');
-   safe.offers[k]=list.map(i=>({title:i.title.trim(),price:i.price,...(i.amount?{amount:i.amount}:{})}));
-  }
+  const {line,code,paused}=p.options||{};
+  if(typeof line!=='string'||!/^@[a-zA-Z0-9._-]{2,32}$/.test(line))return fail('ตรวจสอบ LINE ID');
+  const options=await settings();const blocked=new Set(options.pausedCodes);
+  if(code!==undefined){if(typeof paused!=='boolean'||!games.some(g=>service(g.id)?.code===code))return fail();if(paused)blocked.add(code);else blocked.delete(code)}
+  const safe={line,pausedCodes:Array.from(blocked),pricing:'wepay'};
   await db.prepare("INSERT INTO beka.shop_settings(id,value) VALUES ('config',?) ON CONFLICT(id) DO UPDATE SET value=excluded.value").bind(JSON.stringify(safe)).run();
-  return json({options:safe})
+  return json({options:await settings()});
+
+
+
+
+
+
+
+
+
+
+
  }
  if(p.action==='update'&&admin&&[1,2,3].includes(p.status)){
   const res=await db.locked(p.id,db.prepare("UPDATE beka.orders SET status=? WHERE id=? AND status IN (0,1) AND NOT EXISTS (SELECT 1 FROM beka.beka_receipts WHERE order_id=orders.id AND ?=3) AND NOT EXISTS (SELECT 1 FROM beka.wepay_jobs WHERE order_id=orders.id)").bind(p.status,p.id,p.status))
@@ -110,7 +132,7 @@ async function handlePOST(req:Request){
  if((live(c)&&!c.offers[g.id])||p.demo!==!live(c)||!pack||pack.price!==p.price||pack.title!==p.item)return fail("แพ็กเกจมีการเปลี่ยนแปลง กรุณาโหลดหน้าเว็บใหม่");
  if(!live(c)||!slipConfig().ready||!pack.amount||!service(g.id)?.code||pack.price<=0)return fail('ร้านยังไม่เปิดรับรายการนี้',409);
  if(!(await status()).enabled)return fail('ระบบเติมเกมยังไม่เปิดใช้งาน',503);
- try{if(!(await checkSource(g.id)).amounts.includes(pack.amount))return fail('แพ็กเกจนี้ยังไม่พร้อมจำหน่าย',409)}catch{return fail('ตรวจสอบแพ็กเกจไม่ได้ กรุณาลองใหม่ภายหลัง',503)}
+ try{if(!(await checkSource(g.id)).offers.some(row=>row.amount===pack.amount&&row.title===pack.title))return fail('แพ็กเกจนี้ยังไม่พร้อมจำหน่าย',409)}catch{return fail('ตรวจสอบแพ็กเกจไม่ได้ กรุณาลองใหม่ภายหลัง',503)}
  const member=await db.prepare('SELECT paused FROM beka.members WHERE owner=?').bind(owner).first<{paused:number}>();
  if(!member)await ensure(owner);
  if(member?.paused)return fail('บัญชีนี้ถูกพักการสั่งซื้อ กรุณาติดต่อร้านทาง LINE',403);
@@ -233,14 +255,14 @@ async function slipHandler(req:Request,id:string,identity:ReturnType<typeof iden
  }catch{return fail("ตรวจสอบไม่สำเร็จ กรุณาติดต่อร้าน ห้ามโอนซ้ำ",503)}
 }
 
-import reviewedDescriptions from '../wepay/descriptions.json';
+
 type WCompany={company_id:string,company_name:string,denomination:{description:string|null,product_availability:boolean,price:number}[],gameservers?:{name:string,value:string}[],refs_format?:{ref1?:string}};
 function cleanText(raw:string){
  return raw.replace(/<s\b[^>]*>[\s\S]*?<\/s>/gi,' ').replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/\s+/g,' ').trim().slice(0,540);
 }
 function normalizeFeed(input:WCompany[]){
  const seen=new Set<string>();
- const descriptions:Record<string,Record<string,string>>={...reviewedDescriptions,...extraDescriptions};
+
  if(!Array.isArray(input)||!input.length)throw Error('Missing gtopup');
  return input.map(c=>{
   const code=c.company_id;
@@ -252,15 +274,15 @@ function normalizeFeed(input:WCompany[]){
   const items=c.denomination.map(d=>{
    const amount=Number(d.price);
    if(!Number.isFinite(amount)||amount<0)throw Error('Invalid amount');
-   const active=d.product_availability===true&&amount>0;
-   const reviewed=!!matches&&active&&!!d.description&&descriptions[code]?.[String(amount)]===d.description;
-   return {amount,title:cleanText(d.description||''),active,reviewed};
+   const active=d.product_availability===true&&validBaht(d.price)&&c.denomination.filter(x=>x.price===d.price).length===1;
+   const label=matches&&active&&g?liveTitle(g.id,amount,d.description||''):'';const reviewed=!!label;
+   return {label,amount,title:cleanText(d.description||''),active,reviewed};
   }).sort((a,b)=>Number(b.active)-Number(a.active)||a.amount-b.amount);
   return {code,name:cleanText(c.company_name),items,servers:servers.map(x=>cleanText(x.name))};
  });
 }
 async function partnerCatalog(){
- const key='gtopup-feed-v2',now=Date.now();
+ const key='gtopup-feed-v3',now=Date.now();
  const read=async()=>{const raw=await db.prepare('SELECT value FROM beka.shop_settings WHERE id=?').bind(key).first<string>('value');return raw?JSON.parse(raw):null};
  const previous=await read();
  if(previous&&now-previous.time<300000)return json(previous);
