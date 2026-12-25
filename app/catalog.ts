@@ -154,3 +154,8 @@ export function idHint(id:number){
   15:"กรอก UID 15–20 หลัก และรหัสเสริม 5–10 ตัวอักษรภาษาอังกฤษหรือตัวเลข หากไม่แน่ใจให้สอบถามร้านก่อน",
  } as Record<number,string>)[id]||(service(id)?.servers.length?"กรอกไอดีเป็นตัวเลขและเลือกเซิร์ฟเวอร์เดียวกับตัวละครในเกม":"ตรวจสอบไอดีในหน้าโปรไฟล์เกมก่อนยืนยัน")
 }
+
+// Local fulfillment only. No provider SKU or saved player is required.
+export const robloxUsernameId=8901;
+games.push(game(robloxUsernameId,'Roblox · Username','ROBLOX-USERNAME','แคชชวล','Robux',[],[],[],'Roblox Username'));
+export const orderLabel=(o:Order)=>o.game===robloxUsernameId&&o.status===1?'ชำระแล้ว · รอแอดมิน':o.status===0&&!o.demo?'รอชำระเงิน':steps[o.status];
