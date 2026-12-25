@@ -195,13 +195,17 @@ async function partnerCatalog(){
  const lock=await db.prepare("INSERT INTO beka.shop_settings AS s(id,value) VALUES ('gtopup-refresh-ms',?) ON CONFLICT(id) DO UPDATE SET value=excluded.value WHERE s.value::bigint < ?").bind(String(now),now-15000).run();
  if(lock.meta.changes){
   try{
-   const res=await fetch('https://www.wepay.in.th/comp_export.php?json',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(9500)});
+   const res=await fetch('https://nubnurdknklcanhuqtqn.supabase.co/functions/v1/beka-game-catalog',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(14000)});
    if(!res.ok)throw Error('Unavailable');
-   const entries=normalizeFeed((await res.json() as {data:{gtopup:WCompany[]}}).data.gtopup);
-   const fresh={time:now,entries};
+   const payload=await res.json() as {time:number,data:{gtopup:WCompany[]}};
+   const entries=normalizeFeed(payload.data.gtopup);
+   const fresh={time:payload.time,entries};
    await db.prepare('INSERT INTO beka.shop_settings(id,value) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET value=excluded.value').bind(key,JSON.stringify(fresh)).run();
    return json(fresh);
-  }catch{ /* Return the previous complete catalog and mark it as stale. */ }
+  }catch{
+   const source=await db.prepare("SELECT value FROM beka.shop_settings WHERE id='gtopup-source-v1'").first<string>('value');
+   if(source){const stored=JSON.parse(source);return json({time:stored.time,entries:normalizeFeed(stored.data.gtopup),stale:now-stored.time>300000})}
+  }
  }
  const last=cached||await read();
  return last?json({...last,stale:true}):fail('กำลังโหลดข้อมูล wePAY',503);
