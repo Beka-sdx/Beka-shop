@@ -241,6 +241,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  <button className="star" aria-label={'โปรด '+g.name} aria-pressed={fav.includes(g.id)} onClick={()=>star(g.id)}><Heart/></button>
  </article>)}</div>
  {catalog&&!visible.length&&<div className="empty"><img src="/slide4.webp" alt=""/><h3>{tab===2&&!q&&!cat?'ยังไม่มีเกมโปรด':cardTab?'ไม่พบบัตรที่ค้นหา':'ไม่พบเกมที่ค้นหา'}</h3><p>{tab===2&&!q&&!cat?'แตะหัวใจที่รูปเกมเพื่อเก็บไว้ที่นี่':'ลองค้นหาด้วยชื่ออื่น หรือเลือกดูเกมทั้งหมด'}</p><button className="btn soft" onClick={reset}>ดูเกมทั้งหมด</button></div>}
+ <RecentSales products={allGames}/>
  <section className="support"><img src="/mascot.webp" alt=""/><div><h2>พบปัญหาหรือต้องการติดตามข่าวสาร?</h2><p>แจ้งปัญหาพร้อมเลขรายการ หรือติดตามข่าวสารร้านผ่าน LINE</p></div>{contact}</section>
  </main>}
  <footer><div className="wrap bottom"><b>© BEKA SHOP</b><a href="/account" onClick={e=>{if(!me){e.preventDefault();openMember()}}}>บัญชีของฉัน</a>{admin&&<a href="/admin">หลังบ้าน</a>}<button onClick={()=>go('guide')}>วิธีเติมเกม</button><button onClick={()=>go('help')}>คำถามที่พบบ่อย</button>{admin&&<><button onClick={()=>openLink()}>ตั้งค่า IP wePAY</button><button onClick={manage}><Store size={18}/>จัดการร้าน</button><button onClick={()=>orders(true)}>จัดการออเดอร์</button></>}</div></footer>
@@ -571,7 +572,52 @@ dialog.beka-auth::backdrop{background:rgba(7,35,34,.52);backdrop-filter:blur(5px
 @media(max-width:480px),(max-height:700px){.beka-auth .ba-card{padding:16px 20px 12px}.beka-auth .ba-pup{width:58px;height:58px}.beka-auth h2{font-size:22px;margin-bottom:12px}.beka-auth .ba-toggle{margin-bottom:12px}.beka-auth label{margin-top:10px}.beka-auth .ba-submit{margin-top:16px}}
 `;
 
+function RecentSales({products}:{products:ShopProduct[]}){
+ const [ids,setIds]=useState<number[]>([]);
+ useEffect(()=>{
+  let stopped=false, pending:AbortController|undefined;
+  async function refresh(){
+   if(stopped||document.hidden||pending)return;
+   const controller=new AbortController();
+   pending=controller;
+   const timeout=setTimeout(()=>controller.abort(),10000);
+   try{
+    const response=await fetch('/api/shop?recentSales=1',{credentials:'omit',signal:controller.signal});
+    if(!response.ok)throw Error();
+    const data=await response.json() as {recentSales?:number[]};
+    if(!stopped)setIds(Array.isArray(data.recentSales)?data.recentSales.filter(Number.isSafeInteger).slice(0,5):[]);
+   }catch{if(!stopped)setIds([])}
+   finally{clearTimeout(timeout);pending=undefined}
+  }
+  void refresh();
+  const interval=setInterval(refresh,60000);
+  document.addEventListener('visibilitychange',refresh);
+  return ()=>{stopped=true;clearInterval(interval);pending?.abort();document.removeEventListener('visibilitychange',refresh)};
+ },[]);
+ const items=ids.map(id=>products.find(p=>p.id===id)).filter((p):p is ShopProduct=>!!p);
+ if(!items.length)return null;
+ return <section className="bekaRecent" aria-labelledby="recent-title">
+  <h2 id="recent-title"><ReceiptText size={21} aria-hidden/>รายการสั่งซื้อล่าสุด</h2>
+  <ol>{items.map((item,index)=><li key={index+'-'+item.id}>
+   <div className="recentIcon"><GameIcon id={item.id} code={item.code} loading="lazy"/></div>
+   <div className="recentName"><b>{item.name}</b><small>{isGameCard(item.id)?'บัตรเงินสด':'เติมเกม'}</small></div>
+   <span><CircleCheck size={15} aria-hidden/>สำเร็จ</span>
+  </li>)}</ol>
+ </section>
+}
+
 const navigationStyles=`
+.bekaRecent{margin:26px 0;padding:clamp(12px,2vw,22px);border:1px solid #daebe5;border-radius:20px;background:white;color:#153e35}
+.bekaRecent h2,.bekaRecent li,.bekaRecent li>span{display:flex;align-items:center;gap:10px}
+.bekaRecent h2{font-size:19px;margin:0 0 14px;color:#00694f}
+.bekaRecent ol{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:10px;padding:0;margin:0}
+.bekaRecent li{padding:12px;background:#f4faf7;border-radius:14px;min-width:0;font-size:15px}
+.bekaRecent .recentIcon{width:44px;height:44px;flex:none;border-radius:12px;overflow:hidden}
+.bekaRecent .recentIcon img{display:block;width:100%;height:100%;object-fit:cover}
+.bekaRecent .recentName{flex:1;min-width:0;overflow-wrap:anywhere}
+.bekaRecent small{display:block;color:#526961}
+.bekaRecent li>span{font-size:13px;color:#006345;background:#dcf7e9;border-radius:20px;padding:4px 9px;gap:4px;white-space:nowrap}
+
 .wp-art{width:100%;aspect-ratio:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;color:white;text-align:center;padding:14px;background-image:radial-gradient(circle at 18% 0%,#ffffff40,transparent 64%),linear-gradient(125deg,transparent 55%,#fff1 55% 68%,transparent 68%);position:relative;overflow:hidden}
 .wp-art svg{opacity:.22;position:absolute;width:90%;height:90%;transform:rotate(-24deg);right:-22%;bottom:-22%}.wp-art b{font:900 clamp(26px,3.25vw,53px)/1 system-ui;letter-spacing:-1.5px}.wp-art small{font-size:clamp(12px,1vw,16px);line-height:1.2;max-width:96%;text-wrap:balance}.wp-art b,.wp-art small{position:relative;z-index:1;text-shadow:0 2px 8px #0004}
 .wp-info{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;font-size:14px;color:#466660;margin:0 0 14px}.wp-info strong{color:#006a51}.wp-list{display:grid;gap:9px;margin:14px 0}.wp-pack{border:1px solid #dce9e5;border-radius:13px;display:flex;align-items:center;gap:12px;justify-content:space-between;padding:12px 14px;background:white;text-align:left;color:inherit;line-height:1.45;overflow-wrap:anywhere}.wp-pack strong{white-space:nowrap;color:#007253}.wp-pack small{display:block;color:#7e4827}.wp-pack[disabled]{background:#f6f8f7;color:#566c68;cursor:default;opacity:1}.wp-pack[aria-pressed=true]{border-color:#008562;background:#effbf6}.wp-pack[disabled] strong{color:#61726f}.wp-pack:not([disabled]):hover{border-color:#008562}.wp-head{display:flex;align-items:center;gap:14px}.wp-head .wp-art,.wp-head img{width:78px;flex:none;border-radius:16px}.wp-head .wp-art small{display:none}.wp-head .wp-art b{font-size:22px}.wp-head h3{margin:0}.wp-head small{color:#47665c}.grid .caption>b{white-space:normal;overflow-wrap:anywhere;line-height:1.3;display:block}
