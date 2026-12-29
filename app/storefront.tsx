@@ -43,7 +43,6 @@ function Dialog({close,title,children,wide}:{wide?:boolean,close:()=>void,title:
 }
 export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'account'}){
  const [layout,setLayout]=useState<ShopLayout|null>(null);
- const [roomChoice,setRoomChoice]=useState<RoomChoice>();
  const [roblox,setRoblox]=useState<RobloxPack[]|null>(null);
  const [icons,setIcons]=useState<Record<string,string>>({});
  const iconRevision=useRef(0);
@@ -149,7 +148,6 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
   const result=allGames.filter(g=>normal(g.name+' '+g.alias).includes(normal(value)));
   if(!result.some(g=>g.code===adminCode))changeProduct(result[0]);
  }
- const roomGame=allGames.find(c=>c.code===robloxCode);
  const chosen=allGames.find(c=>c.code===browseCode);
  const orderable=allGames.find(c=>c.id===game.id);
  const showPrice=(k:number)=>!feedError&&orderable?.items.some(x=>x.index===k&&x.active);
@@ -166,8 +164,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  function star(id:number){const s=fav.includes(id)?fav.filter(i=>i!==id):[...fav,id];F(s);try{localStorage.setItem('beka-fav',JSON.stringify(s))}catch{}}
  function browse(){if(area!=='shop'){location.href='/#games';return}T(0);C('');Q('');go(null);document.getElementById('games')?.scrollIntoView({behavior:'smooth'})}
  function pick(g:Game,player?:Player){setQuote('');G(g);I(-1);R(player?.region||'');U(isGameCard(g.id)?'0000000000':player?.uid||'');go('select')}
- function openGameForm(entry:Product,choice?:RoomChoice){
-  setRoomChoice(choice);
+ function openGameForm(entry:Product){
   const first=entry.items.find(x=>x.active&&x.index>=0);
   if(entry.original&&first&&!feedError){
    pick(entry.original);I(first.index);setQuote(token(opt.offers[entry.id]?.[first.index]));return;
@@ -227,13 +224,13 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  showOrder={o=>{D(o);Tx('');Staff(area==='admin');go('receipt')}}/>):
  <main className="wrap">
  {!salesOpen&&<p className="note" role="status">ร้านยังไม่เปิดรับออเดอร์ กรุณาอย่าโอนเงิน · ดูเกมและราคาอ้างอิงได้ก่อน</p>}
- {roomGame&&roblox?.length&&!isPaused(robloxCode)?<BekaRoom packs={roblox} browse={browse} review={choice=>openGameForm(roomGame,choice)}/>:<section className={'hero tone'+slide} aria-label="แนะนำร้าน" onTouchStart={e=>start.current=e.touches[0].clientX} onTouchEnd={e=>{const d=e.changedTouches[0].clientX-start.current;if(Math.abs(d)>60)S((slide+(d<0?1:2))%3)}}>
+ <section className={'hero tone'+slide} aria-label="แนะนำร้าน" onTouchStart={e=>start.current=e.touches[0].clientX} onTouchEnd={e=>{const d=e.changedTouches[0].clientX-start.current;if(Math.abs(d)>60)S((slide+(d<0?1:2))%3)}}>
  {slide===0?<img className="sky" src="/sky.webp" alt="น้องหมาเบก้าใส่หูฟังถือจอยเกม"/>:<img className="other" src={slide===1?'/slide6.webp':'/slide4.webp'} alt=""/>}
  <div className="intro" key={slide}><h1>{slides[slide][0]}<br/><span>{slides[slide][1]}</span></h1>
  <p>{slides[slide][2]}</p><button className="btn primary" onClick={()=>slide===0?browse():slide===1?go('guide'):orders()}>{slide===0?<Gamepad2/>:slide===1?<BookOpen/>:<ReceiptText/>}{slides[slide][3]}</button></div>
  <button className="prev" onClick={()=>S((slide+2)%3)} aria-label="ภาพก่อนหน้า"><ChevronLeft/></button><button className="next" onClick={()=>S((slide+1)%3)} aria-label="ภาพถัดไป"><ChevronRight/></button>
  <div className="dots">{slides.map((_,i)=><button key={i} className={i===slide?'chosen':''} onClick={()=>S(i)} aria-label={'ภาพที่ '+(i+1)} aria-pressed={slide===i}/>)}</div>
- </section>}
+ </section>
  <div className="bar" id="games"><div className="tabs" style={{flexWrap:"wrap"}}>{['เกมทั้งหมด','ยอดนิยม','รายการโปรด','บัตรเงินสด'].map((v,i)=><button key={v} aria-pressed={tab===i} onClick={()=>{reset();T(i)}}>{[<Gamepad2 key="game"/>,<Flame key="hot"/>,<Heart key="fav"/>,<CreditCard key="pin"/>][i]}{v}</button>)}</div>
  <div className="filters"><label className="search"><Search/><input type="search" value={q} placeholder={cardTab?'ค้นหาบัตร...':'ค้นหาเกม...'} aria-label={cardTab?'ค้นหาบัตร':'ค้นหาเกม'} onChange={e=>Q(e.target.value)}/></label>
  {(!cardTab||categories.length>1)&&<label className={'filter '+(activeCategory?'filterOn':'')}><SlidersHorizontal/><span>{activeCategory||(cardTab?'ประเภทบัตร':'ประเภทเกม')}</span><ChevronDown size={16}/><select aria-label={cardTab?'ประเภทบัตร':'ประเภทเกม'} value={activeCategory} onChange={e=>C(e.target.value)}><option value="">ทุกประเภท</option>{categories.map(t=><option key={t}>{t}</option>)}</select></label>}</div></div>
@@ -256,7 +253,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  <div className="wp-head"><GameIcon id={chosen.id} code={chosen.code}/><div><h3>{chosen.name}</h3><small>{chosen.code===robloxCode?'Robux':isGameCard(chosen.id)?'บัตรดิจิทัล':chosen.code}</small></div></div>
 
  {!isGameCard(chosen.id)&&<IdGuide key={chosen.code} id={chosen.id} code={chosen.code}/>}
- {chosen.code===robloxCode?<RobloxQuote choice={roomChoice} key={JSON.stringify(roblox)} packs={roblox||[]} signed={!!me} pending={busy||!ready} enabled={salesOpen} checkout={(uid,pack)=>{
+ {chosen.code===robloxCode?<RobloxQuote key={JSON.stringify(roblox)} packs={roblox||[]} signed={!!me} pending={busy||!ready} enabled={salesOpen} checkout={(uid,pack)=>{
   if(!me){openMember();return}
   if(me.paused){E('บัญชีนี้ถูกพักการสั่งซื้อ');return}
   run(async()=>{const result=await request('',{action:'roblox_checkout',uid,amount:pack.amount,price:pack.price});D(result.order);Staff(false);refreshHub();go('receipt')})
@@ -881,8 +878,8 @@ function IconEditor({entry,custom,update}:{entry:ShopProduct,custom:boolean,upda
  </section>
 }
 
-function RobloxQuote({choice,packs,signed,pending,enabled,checkout}:{choice?:RoomChoice,packs:RobloxPack[],signed:boolean,pending:boolean,enabled:boolean,checkout:(uid:string,pack:RobloxPack)=>void}){
- const [username,setName]=useState(choice?.username??''),[amount,setAmount]=useState(choice?String(choice.amount):''),[confirm,setConfirm]=useState(false);
+function RobloxQuote({packs,signed,pending,enabled,checkout}:{packs:RobloxPack[],signed:boolean,pending:boolean,enabled:boolean,checkout:(uid:string,pack:RobloxPack)=>void}){
+ const [username,setName]=useState(''),[amount,setAmount]=useState(''),[confirm,setConfirm]=useState(false);
  const valid=/^[a-zA-Z0-9][a-zA-Z0-9_]{1,18}[a-zA-Z0-9]$/.test(username)&&username.split('_').length<=2;
  const pack=packs.find(r=>r.amount===Number(amount));
  const ready=valid&&!!pack&&confirm;
@@ -926,94 +923,3 @@ function RobloxPrices({initialRows,onSave}:{initialRows:RobloxPack[],onSave:(pac
  <p role="status">{notice}</p>
  </section>
 }
-
-type RoomChoice={username:string,amount:number};
-function BekaRoom({packs,review,browse}:{packs:RobloxPack[],review:(choice:RoomChoice)=>void,browse:()=>void}){
- const [amount,select]=useState(packs[0]?.amount);
- const [expanded,expand]=useState(false);
- const [name,setName]=useState('');
- const [warn,setWarn]=useState(false);
- const pack=packs.find(p=>p.amount===amount)??packs[0];
- const valid=/^[a-zA-Z0-9][a-zA-Z0-9_]{1,18}[a-zA-Z0-9]$/.test(name)&&name.split('_').length<=2;
- const fmt=(n:number)=>n.toLocaleString('en-US');
- if(!pack)return null;
- return <section id="bk-room" aria-label="เติม Robux">
- <style>{roomCss}</style>
- <svg className="bk-wire" viewBox="0 0 1200 75" preserveAspectRatio="none" aria-hidden="true">
- <path fill="none" stroke="#bc9bd9" strokeWidth="4" d="M0 6 C130 6 170 44 300 44 S470 6 600 6 S770 44 900 44 S1070 6 1200 6"/>
- {Array.from({length:16},(_,i)=>{
- const x=i*78+15,y=Math.round(6+19*(1-Math.cos(x*Math.PI/300))),c=['#ff94b7','#ffd467','#fffef6','#c3a0ff'][i%4];
- return <g key={i} transform={'translate('+x+' '+y+')'}><path stroke="#9376bd" strokeWidth="5" d="M0 0v10"/><circle cy="16" r="13" fill={c} opacity=".3"/><circle cy="16" r="8" fill={c}/><circle cx="-2" cy="14" r="3" fill="white"/></g>
- })}
- </svg>
- <div className="bk-scene"><div><h1>เลือก <b>Robux</b><br/>ให้น้องเบก้าจัดให้</h1>
- <p className="bk-caption">ใช้แค่ชื่อผู้ใช้ Roblox • ไม่ขอรหัสผ่านหรือ OTP</p>
- <button className="bk-games" onClick={browse}>ดูเกมทั้งหมด ↓</button></div>
- <div className="bk-window"/><img alt="น้องเบก้าถือจอยเกม" className="bk-dog" src="/mascot.webp"/></div>
- <div className="bk-board"><div><h2><span className="bk-num">1</span>เลือกแพ็กเกจ Robux</h2>
- <div className="bk-grid">{(expanded?packs:packs.slice(0,10)).map(p=>
- <button key={p.amount} className="bk-pack" aria-pressed={p.amount===pack.amount} onClick={()=>select(p.amount)}>
- <i className="bk-coin" aria-hidden="true"/><strong>{fmt(p.amount)}</strong><small>Robux</small><em>{fmt(p.price)} บาท</em></button>)}</div>
- {packs.length>10&&<button className="bk-more" aria-expanded={expanded} onClick={()=>expand(!expanded)}>{expanded?'แสดงน้อยลง ⌃':'ดูทั้งหมด '+packs.length+' แพ็กเกจ ﹀'}</button>}</div>
- <div><h2><span className="bk-num">2</span>เติมให้ใครดี?</h2>
- <label className="bk-field">ชื่อผู้ใช้ Roblox<input value={name} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="กรอก Username" onChange={e=>{setName(e.target.value.trim().replace(/^@/,''));setWarn(false)}}/></label>
- {warn&&!valid&&<p className="bk-warning" role="alert">กรอกชื่อผู้ใช้ 3–20 ตัว ใช้อักษรอังกฤษ ตัวเลข และขีดล่างได้ 1 ตัวภายในชื่อ</p>}
- <div className="bk-total" aria-live="polite"><div>แพ็กเกจ <b>{fmt(pack.amount)} Robux</b></div><div>ยอดรวม <strong>{money(pack.price)}</strong></div></div>
- <button className="bk-go" onClick={()=>valid?review({username:name,amount:pack.amount}):setWarn(true)}>ตรวจสอบรายการ →</button>
- <p className="bk-note">ตรวจสอบชื่อและราคาอีกครั้งก่อนชำระเงิน</p></div></div>
- </section>
-}
-
-const roomCss=`body:has(#bk-room){--bk-ink:#482d73;--bk-accent:#8456cf;--bk-wall:#f5eafa;--bk-stripe:#eddef9;--bk-pink:#cc387a;--bk-line:#e7d9f7;--bk-paper:#fffcff;background:repeating-linear-gradient(90deg,var(--bk-wall) 0 59px,var(--bk-stripe) 59px 118px);color:var(--bk-ink)}
-body:has(#bk-room) .bekaRecent{background:#50307c;color:white}
-body:has(#bk-room) .bekaRecent :is(h2 svg,li small,li span){color:#ffe6a8}
-body:has(#bk-room) :is(.brand em,.caption strong,header.shopNav nav a,.tabs button:not([aria-pressed=true]),.grid+.empty a){color:#7241b3}
-body:has(#bk-room) header.shopNav nav a:after{background:#975ed8}
-body:has(#bk-room) .actions .accountlink{color:#61328f;background:#f1e5ff}
-body:has(#bk-room) .tabs button[aria-pressed=true]{background:#7947bb;color:white}
-body:has(#bk-room) header.shopNav{background:var(--bk-paper);color:var(--bk-ink)}
-
-body:has(#bk-room) :is(.bar,.card,.paper){border-radius:24px;border:2px solid var(--bk-line);background:var(--bk-paper)}
-#bk-room{font:400 16px Kanit,sans-serif;color:var(--bk-ink);position:relative;isolation:isolate;margin:0 auto 35px;max-width:1240px}
-#bk-room *{box-sizing:border-box}
-#bk-room :is(h1,h2,p){margin:0;color:inherit;letter-spacing:0}
-#bk-room button{cursor:pointer;font:inherit;color:inherit;background:none;border:none;padding:0}
-#bk-room button:focus-visible{outline:3px solid var(--bk-pink);outline-offset:3px}
-#bk-room .bk-wire{position:absolute;inset:0 0 auto;width:100%;height:70px;z-index:-1}
-.bk-scene{display:flex;align-items:center;position:relative;padding:58px 2% 23px;min-height:250px}
-#bk-room h1{font-size:clamp(36px,4vw,58px);line-height:1.14;font-weight:800;text-shadow:0 4px white}
-#bk-room h1 b{color:var(--bk-pink)}
-#bk-room .bk-caption{margin-top:14px;font-size:17px}
-.bk-window{position:absolute;right:8%;bottom:-10px;width:34%;height:80%;background:radial-gradient(circle at 17% 66%,white 0 13%,transparent 13.5%),radial-gradient(circle at 0 89%,#fff 0 25%,transparent 25.5%),radial-gradient(circle at 90% 75%,white 0 21%,transparent 21.5%),linear-gradient(#a8d7ff,#ffeff9);border:9px solid white;box-shadow:0 0 0 5px #c8ade9;border-radius:100px 100px 0 0;z-index:-1}
-.bk-window:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent 49%,white 49% 51%,transparent 51%),linear-gradient(transparent 48%,white 48% 52%,transparent 52%)}
-.bk-dog{position:absolute;height:97%;bottom:-14px;right:16%;filter:drop-shadow(0 5px 0 white)}
-
-.bk-board{position:relative;display:grid;grid-template-columns:1.95fr 1fr;gap:18px}
-.bk-board>div{padding:23px;border-radius:31px;background:var(--bk-paper);border:3px solid white;box-shadow:0 6px 0 #50357520,0 12px 30px #6040830b;min-width:0}
-#bk-room h2{font-size:23px;display:flex;align-items:center;gap:10px;line-height:1.4}
-.bk-num{background:var(--bk-accent);color:white;border-radius:50%;width:35px;text-align:center;line-height:35px;font-size:20px}
-.bk-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:19px 0}
-#bk-room .bk-pack{display:flex;flex-direction:column;align-items:center;justify-content:center;background:white;border:2px solid var(--bk-line);box-shadow:0 3px var(--bk-line);padding:16px 0 10px;border-radius:20px;position:relative;transition:transform .16s}
-#bk-room .bk-pack:hover{transform:translateY(-3px)}
-#bk-room .bk-pack[aria-pressed=true]{border-color:var(--bk-accent);box-shadow:0 3px var(--bk-accent);background:var(--bk-wall)}
-.bk-pack[aria-pressed=true]:after{content:'✓';position:absolute;right:6px;top:5px;background:var(--bk-accent);color:white;border-radius:50%;font-size:13px;width:20px}
-.bk-pack strong{font:800 25px/1.08 Kanit;margin-top:8px}
-.bk-pack small{font-size:13px;font-weight:600}
-.bk-pack em{font:600 15px Kanit;border-radius:22px;background:#ffebf4;color:#b02c69;padding:1px 12px;margin-top:6px}
-.bk-coin{display:grid;place-items:center;position:relative;width:39px;height:39px;background:linear-gradient(135deg,#fff9ae,#ffbd39 64%,#ffe56d);border:3px solid #ec9727;box-shadow:inset 0 0 0 3px #fff09a,0 3px #cd6c29;border-radius:50%;transform:rotate(-14deg)}
-.bk-coin:before{content:'';width:17px;height:17px;box-sizing:border-box;border:5px solid #fffcdb;box-shadow:1px 2px #d68c24;transform:rotate(28deg)}
-.bk-coin:after{content:'✦';position:absolute;right:-14px;top:-11px;color:#ffac32;text-shadow:0 1px white;font-size:19px}
-.bk-pack:nth-child(3n+2) i{filter:hue-rotate(292deg)}
-.bk-pack:nth-child(3n) i{filter:hue-rotate(220deg)}
-#bk-room .bk-more{width:100%;font-weight:600;color:var(--bk-accent);padding:5px}
-#bk-room .bk-field{display:block;font-weight:600;margin-top:20px}
-#bk-room input{display:block;width:100%;background:white;border:2px solid var(--bk-line);font:400 16px Kanit;color:var(--bk-ink);border-radius:17px;padding:13px;margin:6px 0 10px}
-.bk-total{border-top:3px dotted var(--bk-line);margin:21px 0 15px;padding-top:15px}
-.bk-total div{display:flex;align-items:center;justify-content:space-between;margin:5px 0}
-.bk-total strong{color:var(--bk-pink);font-size:27px}
-#bk-room .bk-go{width:100%;padding:13px;border-radius:18px;background:#ec519a;color:white;box-shadow:0 5px #bc3679;font:700 20px Kanit}
-#bk-room .bk-note{font-size:14px;text-align:center;margin:18px 0 0}
-#bk-room .bk-warning{color:#a02454;font-size:14px}
-@media(max-width:960px){.bk-board{grid-template-columns:1.5fr 1fr;gap:12px}.bk-grid{grid-template-columns:repeat(3,1fr)}.bk-board>div{padding:16px}.bk-dog{right:12%;height:80%}.bk-scene{min-height:220px}}
-@media(max-width:740px){.bk-board{display:block}.bk-board>div+div{margin-top:17px}.bk-scene{min-height:184px;padding:47px 0 15px}.bk-window{right:2%;width:35%;height:64%}.bk-dog{width:34%;height:auto;right:2%;bottom:-5px;max-height:165px;object-fit:contain}#bk-room h1{font-size:clamp(23px,6.4vw,36px)}#bk-room .bk-caption{font-size:13px;max-width:59%;margin-top:9px}#bk-room .bk-wire{height:42px}#bk-room h2{font-size:20px}.bk-grid{gap:8px;margin:14px 0}.bk-pack strong{font-size:21px}.bk-pack em{font-size:13px;padding:1px 7px}.bk-coin{width:32px;height:32px}.bk-coin:before{width:14px;height:14px;border-width:4px}#bk-room .bk-pack{padding:12px 0 7px}.bk-board>div{padding:14px;border-radius:24px}}
-#bk-room .bk-games{background:white;border:2px solid var(--bk-line);border-radius:24px;font-weight:600;padding:5px 16px;margin-top:10px}#bk-room .bk-pack{min-width:0}#bk-room .bk-go{white-space:normal}#bk-room .bk-scene{padding-top:48px} @media(max-width:740px){#bk-room .bk-games{font-size:13px}#bk-room .bk-pack:nth-child(10):last-child{grid-column:2}}`;
