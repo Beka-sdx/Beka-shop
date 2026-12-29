@@ -888,7 +888,25 @@ function RobloxQuote({packs,signed,pending,enabled,checkout}:{packs:RobloxPack[]
  <p className="note">{packs.length?'เลือกแพ็กเกจแล้วกดชำระเงินเพื่อดูบัญชีโอน แนบสลิปที่นี่ เมื่อตรวจผ่าน แอดมินจะเติม Robux ให้ตาม Username':'ร้านยังไม่ได้เปิดขายแพ็กเกจ Roblox'}</p>
  <label>Roblox Username<input value={username} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="ชื่อผู้ใช้ ไม่ใช่ชื่อที่แสดง" onChange={e=>{setName(e.target.value.trim().replace(/^@/,''));setConfirm(false)}}/></label>
  {username&&!valid&&<p role="alert">กรอกชื่อผู้ใช้ 3–20 ตัว ใช้อักษรอังกฤษ ตัวเลข และขีดล่างได้ 1 ตัวภายในชื่อ</p>}
- <label>แพ็กเกจ Robux<select value={amount} disabled={!packs.length} onChange={e=>{setAmount(e.target.value);setConfirm(false)}}><option value="">เลือกแพ็กเกจ</option>{packs.map(r=><option key={r.amount} value={r.amount}>{r.amount.toLocaleString('en-US')} Robux · {money(r.price)}</option>)}</select></label>
+ {packs.length>0&&<div>
+  <h3>เลือกแพ็กเกจ</h3>
+  <div className="packs" role="group" aria-label="แพ็กเกจ Robux">
+   {packs.map(r=>{
+    const active=pack?.amount===r.amount;
+    return <button key={r.amount} type="button" style={packs.length===1?{gridColumn:'1 / -1'}:undefined} aria-pressed={active}
+     onClick={()=>{if(!active){setAmount(String(r.amount));setConfirm(false)}}}>
+     <span style={{display:'flex',alignItems:'center',gap:6,overflowWrap:'anywhere',lineHeight:1.35}}>
+      <svg aria-hidden="true" viewBox="0 0 32 32" style={{position:'static',width:25,height:25,flex:'0 0 25px',transform:'none',display:'block'}}>
+       <path fill="#008561" fillRule="evenodd" d="M16 1 29 8.5v15L16 31 3 23.5v-15z M11 11h10v10H11z"/>
+       <path fill="none" stroke="#fff" strokeOpacity=".6" d="M16 4 26.5 10v12L16 28 5.5 22V10z"/>
+      </svg>
+      <span>{r.amount.toLocaleString('en-US')} Robux</span>
+     </span>
+     <strong>{money(r.price)}</strong>{active&&<Check size={16}/>}
+    </button>
+   })}
+  </div>
+ </div>}
  {valid&&<a className="btn soft wide" href={'https://www.roblox.com/search/users?keyword='+encodeURIComponent(username)} target="_blank" rel="noopener noreferrer">ค้นหา @{username} บน Roblox</a>}
  <label className="quote-check"><input type="checkbox" checked={confirm} disabled={!valid||!Number(amount)} onChange={e=>setConfirm(e.target.checked)}/> ตรวจสอบชื่อผู้ใช้และจำนวนแล้ว</label>
  <button type="button" className="btn primary wide" disabled={!ready||pending||!enabled} onClick={()=>{if(ready&&pack)checkout(username,pack)}}>{pending?'กำลังโหลด…':!enabled?'ยังไม่เปิดรับชำระเงิน':(signed?'ชำระเงิน':'เข้าสู่ระบบเพื่อชำระเงิน')+(pack?' '+money(pack.price):'')}</button>
