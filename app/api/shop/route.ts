@@ -39,12 +39,26 @@ async function settings(feed?:{entries:ReturnType<typeof normalizeFeed>,stale?:b
 
 
 export const GET = database(handleGET);
+function saleSettings(value:any){
+ const {count,speed,gap,mode,names}=value||{};
+ if(!Number.isInteger(count)||count<1||count>20||!Number.isInteger(speed)||speed<20||speed>120||!Number.isInteger(gap)||gap<2||gap>24)return null;
+ if(!['auto','mixed','featured','off'].includes(mode)||!Array.isArray(names)||names.length>20||names.some((c:unknown)=>typeof c!=='string'||!c.trim()||c.length>80||/[\x00-\x1f<>]/.test(c)))return null;
+ if((mode==='featured'||mode==='mixed')&&!names.length)return null;
+ return {count,speed,gap,mode,names:[...new Set<string>(names.map((c:string)=>c.trim()))]};
+}
+async function readSaleSettings(){
+ const raw=await db.prepare("SELECT value FROM beka.shop_settings WHERE id='sales-ticker-v1'").first<string>('value');
+ return (raw&&saleSettings(JSON.parse(raw)))||{count:5,speed:55,gap:8,mode:'auto',names:[]};
+}
 async function handleGET(req:Request){
  if(new URL(req.url).searchParams.has('recentSales')){
   try{
-   const {results}=await db.prepare('SELECT game FROM beka.orders WHERE status=2 AND demo=0 AND game>0 ORDER BY created DESC NULLS LAST,id DESC LIMIT 5').all();
-   const recentSales=results.map(row=>Number(row.game)).filter(id=>Number.isSafeInteger(id)&&id>0);
-   return Response.json({recentSales},{headers:{'Cache-Control':'public, max-age=30'}});
+   const ticker=await readSaleSettings();
+   const showSales=ticker.mode==='auto'||ticker.mode==='mixed';
+   if(!showSales)return json({recentSales:[],ticker:{...ticker,names:ticker.mode==='featured'?ticker.names:[]}});
+   const {results}=await db.prepare('SELECT game FROM beka.orders WHERE status=2 AND demo=0 AND game>0 ORDER BY created DESC NULLS LAST,id DESC LIMIT 20').all();
+   const recentSales=showSales?results.slice(0,ticker.count).map(row=>Number(row.game)).filter(id=>Number.isSafeInteger(id)&&id>0):[];
+   return json({recentSales,ticker:{...ticker,names:ticker.mode==='mixed'||ticker.mode==='featured'?ticker.names:[]}});
   }catch{return json({recentSales:[]},503)}
  }
  const identity=ident(req),{owner,admin}=identity;const query=new URL(req.url).searchParams;
@@ -113,6 +127,14 @@ async function handlePOST(req:Request){
    ?await db.prepare("UPDATE beka.shop_settings SET value=? WHERE id=? AND value::jsonb->>'revision'=?").bind(JSON.stringify(guide),key,revision).run()
    :await db.prepare("INSERT INTO beka.shop_settings(id,value) VALUES (?,?) ON CONFLICT(id) DO NOTHING").bind(key,JSON.stringify(guide)).run();
   return result.meta.changes?json({guide}):fail('คู่มือถูกแก้ไขจากหน้าต่างอื่น กรุณาเปิดเกมใหม่',409);
+ }
+ if(p.action==='save_sales_ticker'||p.action==='read_sales_ticker'){
+  if(!admin||req.headers.get('origin')!==new URL(req.url).origin)return fail('เฉพาะแอดมิน',403);
+  if(p.action==='read_sales_ticker')return json({ticker:await readSaleSettings()});
+  const ticker=saleSettings(p.ticker);
+  if(!ticker)return fail('ตรวจสอบการตั้งค่าแถบรายการ');
+  await db.prepare("INSERT INTO beka.shop_settings(id,value) VALUES ('sales-ticker-v1',?) ON CONFLICT(id) DO UPDATE SET value=excluded.value").bind(JSON.stringify(ticker)).run();
+  return json({ticker});
  }
  if(p.action==='shop_layout'){
   if(!admin||req.headers.get('origin')!==new URL(req.url).origin)return fail('เฉพาะแอดมิน',403);
