@@ -594,7 +594,13 @@ function RecentSales({products}:{products:ShopProduct[]}){
   document.addEventListener('visibilitychange',refresh);
   return ()=>{stopped=true;clearInterval(interval);pending?.abort();document.removeEventListener('visibilitychange',refresh)};
  },[]);
- const items=ids.map(id=>products.find(p=>p.id===id)).filter((p):p is ShopProduct=>!!p);
+ const items=ids.flatMap(id=>{
+  const match=products.find(p=>id===robloxUsernameId?p.code===robloxCode:p.id===id);
+  if(match)return [{id:match.id,name:match.name,code:match.code}];
+  const base=games.find(g=>g.id===id);
+  if(id===robloxUsernameId)return [{id:feedId(robloxCode),name:'Roblox · Username',code:robloxCode}];
+  return base?[{id:base.id,name:base.name,code:service(id)?.code||''}]:[];
+ });
  if(!items.length)return null;
  return <section className="bekaRecent" aria-labelledby="recent-title">
   <h2 id="recent-title"><ReceiptText size={21} aria-hidden/>รายการสั่งซื้อล่าสุด</h2>
