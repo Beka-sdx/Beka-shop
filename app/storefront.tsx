@@ -207,6 +207,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  const reset=()=>{T(0);Q('');C('')};
  return <IconVersions.Provider value={icons}>
  <style>{navigationStyles}</style>
+ {area==='shop'&&<RecentSales products={allGames}/>}
  <header className="shopNav"><div className="wrap top">
  <a href={area==='shop'?'#':'/'} className="brand" onClick={()=>{reset();S(0)}}><img src="/pup.webp" alt=""/><span>BEKA <em>SHOP</em></span></a>
  {area==='shop'&&<nav><a href="#" onClick={()=>{reset();S(0)}}>หน้าแรก</a><button onClick={()=>go('guide')}>วิธีเติมเกม</button><button onClick={()=>go('help')}>คำถามที่พบบ่อย</button></nav>}
@@ -241,7 +242,6 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  <button className="star" aria-label={'โปรด '+g.name} aria-pressed={fav.includes(g.id)} onClick={()=>star(g.id)}><Heart/></button>
  </article>)}</div>
  {catalog&&!visible.length&&<div className="empty"><img src="/slide4.webp" alt=""/><h3>{tab===2&&!q&&!cat?'ยังไม่มีเกมโปรด':cardTab?'ไม่พบบัตรที่ค้นหา':'ไม่พบเกมที่ค้นหา'}</h3><p>{tab===2&&!q&&!cat?'แตะหัวใจที่รูปเกมเพื่อเก็บไว้ที่นี่':'ลองค้นหาด้วยชื่ออื่น หรือเลือกดูเกมทั้งหมด'}</p><button className="btn soft" onClick={reset}>ดูเกมทั้งหมด</button></div>}
- <RecentSales products={allGames}/>
  <section className="support"><img src="/mascot.webp" alt=""/><div><h2>พบปัญหาหรือต้องการติดตามข่าวสาร?</h2><p>แจ้งปัญหาพร้อมเลขรายการ หรือติดตามข่าวสารร้านผ่าน LINE</p></div>{contact}</section>
  </main>}
  <footer><div className="wrap bottom"><b>© BEKA SHOP</b><a href="/account" onClick={e=>{if(!me){e.preventDefault();openMember()}}}>บัญชีของฉัน</a>{admin&&<a href="/admin">หลังบ้าน</a>}<button onClick={()=>go('guide')}>วิธีเติมเกม</button><button onClick={()=>go('help')}>คำถามที่พบบ่อย</button>{admin&&<><button onClick={()=>openLink()}>ตั้งค่า IP wePAY</button><button onClick={manage}><Store size={18}/>จัดการร้าน</button><button onClick={()=>orders(true)}>จัดการออเดอร์</button></>}</div></footer>
@@ -601,28 +601,44 @@ function RecentSales({products}:{products:ShopProduct[]}){
   if(id===robloxUsernameId)return [{id:feedId(robloxCode),name:'Roblox · Username',code:robloxCode}];
   return base?[{id:base.id,name:base.name,code:service(id)?.code||''}]:[];
  });
+ const [paused,setPaused]=useState(false);
  if(!items.length)return null;
- return <section className="bekaRecent" aria-labelledby="recent-title">
-  <h2 id="recent-title"><ReceiptText size={21} aria-hidden/>รายการสั่งซื้อล่าสุด</h2>
-  <ol>{items.map((item,index)=><li key={index+'-'+item.id}>
-   <div className="recentIcon"><GameIcon id={item.id} code={item.code} loading="lazy"/></div>
-   <div className="recentName"><b>{item.name}</b><small>{isGameCard(item.id)?'บัตรเงินสด':'เติมเกม'}</small></div>
-   <span><CircleCheck size={15} aria-hidden/>สำเร็จ</span>
-  </li>)}</ol>
+ return <section className="bekaRecent" aria-label="รายการสั่งซื้อล่าสุด">
+  <div className="wrap saleBar">
+   <h2><ReceiptText size={17} aria-hidden/><span>รายการสั่งซื้อล่าสุด</span></h2>
+   <div className="saleWindow">
+    {[0,1].map(copy=><ol key={copy} aria-hidden={copy===1} style={{animationDuration:Math.max(18,items.length*6)+'s',animationPlayState:paused?'paused':'running'}}>
+     {items.map((item,i)=><li key={i+'-'+item.id}>
+      <GameIcon id={item.id} code={item.code}/><b title={item.name}>{item.name}</b>
+      <span><CircleCheck size={14} aria-hidden/>สำเร็จ</span>
+     </li>)}
+    </ol>)}
+   </div>
+   <button type="button" aria-label={paused?'เลื่อนรายการต่อ':'หยุดเลื่อนรายการ'} onClick={()=>setPaused(v=>!v)}>
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden><path d={paused?'M4 2L14 8L4 14Z':'M3 2H6V14H3ZM10 2H13V14H10Z'}/></svg>
+   </button>
+  </div>
  </section>
 }
 
 const navigationStyles=`
-.bekaRecent{margin:26px 0;padding:clamp(12px,2vw,22px);border:1px solid #daebe5;border-radius:20px;background:white;color:#153e35}
-.bekaRecent h2,.bekaRecent li,.bekaRecent li>span{display:flex;align-items:center;gap:10px}
-.bekaRecent h2{font-size:19px;margin:0 0 14px;color:#00694f}
-.bekaRecent ol{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:10px;padding:0;margin:0}
-.bekaRecent li{padding:12px;background:#f4faf7;border-radius:14px;min-width:0;font-size:15px}
-.bekaRecent .recentIcon{width:44px;height:44px;flex:none;border-radius:12px;overflow:hidden}
-.bekaRecent .recentIcon img{display:block;width:100%;height:100%;object-fit:cover}
-.bekaRecent .recentName{flex:1;min-width:0;overflow-wrap:anywhere}
-.bekaRecent small{display:block;color:#526961}
-.bekaRecent li>span{font-size:13px;color:#006345;background:#dcf7e9;border-radius:20px;padding:4px 9px;gap:4px;white-space:nowrap}
+.bekaRecent{background:linear-gradient(105deg,#004739,#006653);color:white}
+.bekaRecent .saleBar,.bekaRecent h2,.bekaRecent ol,.bekaRecent li,.bekaRecent li span,.bekaRecent button{display:flex;align-items:center}
+.bekaRecent .saleBar{height:50px;gap:12px}
+.bekaRecent h2{color:white;font-size:14px;line-height:1.2;gap:7px;flex:none;margin:0;white-space:nowrap}
+.bekaRecent h2 svg{color:#92ffd6}
+.bekaRecent .saleWindow{min-width:0;flex:1;display:flex;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 15px,#000 calc(100% - 15px),transparent)}
+.bekaRecent ol{flex:none;width:max-content;min-width:100%;justify-content:space-around;padding:0;margin:0;list-style:none;animation:bekaSlide linear infinite}
+.bekaRecent li{flex:none;gap:8px;margin:0 18px;padding:4px 11px 4px 4px;background:#ffffff16;border:1px solid #ffffff33;border-radius:24px;font-size:14px;white-space:nowrap}
+.bekaRecent li img{width:26px;height:26px;border-radius:50%;object-fit:cover}
+.bekaRecent li b{max-width:240px;overflow:hidden;text-overflow:ellipsis;color:white}
+.bekaRecent li span{color:#a4ffda;gap:4px;font-size:12px}
+.bekaRecent button{flex:none;justify-content:center;width:32px;height:32px;border:1px solid #ffffff55;background:transparent;border-radius:50%;color:white;padding:0;cursor:pointer}
+.bekaRecent button:focus-visible{outline:2px solid white}
+@keyframes bekaSlide{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+@media(max-width:650px){.bekaRecent .saleBar{gap:5px;height:46px;width:96%;padding:0}.bekaRecent h2{font-size:12px}.bekaRecent h2 svg{display:none}.bekaRecent li{font-size:12px;margin:0 10px;gap:5px}.bekaRecent li b{max-width:36vw}.bekaRecent li img{width:22px;height:22px}}
+@media(max-width:430px){.bekaRecent h2{white-space:normal;width:62px;text-align:center;text-wrap:balance}.bekaRecent li b{max-width:calc(96vw - 230px)}}
+@media(prefers-reduced-motion:reduce){.bekaRecent ol{animation:none}.bekaRecent .saleWindow{overflow-x:auto}.bekaRecent ol[aria-hidden=true],.bekaRecent button{display:none}}
 
 .wp-art{width:100%;aspect-ratio:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;color:white;text-align:center;padding:14px;background-image:radial-gradient(circle at 18% 0%,#ffffff40,transparent 64%),linear-gradient(125deg,transparent 55%,#fff1 55% 68%,transparent 68%);position:relative;overflow:hidden}
 .wp-art svg{opacity:.22;position:absolute;width:90%;height:90%;transform:rotate(-24deg);right:-22%;bottom:-22%}.wp-art b{font:900 clamp(26px,3.25vw,53px)/1 system-ui;letter-spacing:-1.5px}.wp-art small{font-size:clamp(12px,1vw,16px);line-height:1.2;max-width:96%;text-wrap:balance}.wp-art b,.wp-art small{position:relative;z-index:1;text-shadow:0 2px 8px #0004}
