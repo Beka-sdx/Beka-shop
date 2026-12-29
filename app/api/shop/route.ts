@@ -40,6 +40,13 @@ async function settings(feed?:{entries:ReturnType<typeof normalizeFeed>,stale?:b
 
 export const GET = database(handleGET);
 async function handleGET(req:Request){
+ if(new URL(req.url).searchParams.has('recentSales')){
+  try{
+   const {results}=await db.prepare('SELECT game FROM beka.orders WHERE status=2 AND demo=0 AND game>0 ORDER BY created DESC NULLS LAST,id DESC LIMIT 5').all();
+   const recentSales=results.map(row=>Number(row.game)).filter(id=>Number.isSafeInteger(id)&&id>0);
+   return Response.json({recentSales},{headers:{'Cache-Control':'public, max-age=30'}});
+  }catch{return json({recentSales:[]},503)}
+ }
  const identity=ident(req),{owner,admin}=identity;const query=new URL(req.url).searchParams;
  if(query.has('gameGuide')){
   const code=query.get('gameGuide')!;
