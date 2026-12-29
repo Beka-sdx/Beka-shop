@@ -56,9 +56,23 @@ async function handleGET(req:Request){
    const ticker=await readSaleSettings();
    const showSales=ticker.mode==='auto'||ticker.mode==='mixed';
    if(!showSales)return json({recentSales:[],ticker:{...ticker,names:ticker.mode==='featured'?ticker.names:[]}});
-   const {results}=await db.prepare('SELECT game FROM beka.orders WHERE status=2 AND demo=0 AND game>0 ORDER BY created DESC NULLS LAST,id DESC LIMIT 20').all();
-   const recentSales=showSales?results.slice(0,ticker.count).map(row=>Number(row.game)).filter(id=>Number.isSafeInteger(id)&&id>0):[];
-   return json({recentSales,ticker:{...ticker,names:ticker.mode==='mixed'||ticker.mode==='featured'?ticker.names:[]}});
+   const {results}=await db.prepare(`SELECT game,item,
+     CASE WHEN char_length(handle)>=5 THEN left(handle,2)
+          WHEN char_length(handle)>=3 THEN left(handle,1) ELSE '' END AS prefix
+     FROM (SELECT o.game,o.item,o.created,o.id,
+       btrim(CASE WHEN o.game=8901 THEN o.uid ELSE coalesce(nullif(h.value::jsonb->>m.code,''),m.nickname,'') END) AS handle
+       FROM beka.orders o LEFT JOIN beka.members m ON m.owner=o.owner
+       LEFT JOIN beka.shop_settings h ON h.id='member-handles-v1'
+       WHERE o.status=2 AND o.demo=0 AND o.game>0
+       ORDER BY o.created DESC NULLS LAST,o.id DESC LIMIT 20) sales
+     ORDER BY created DESC NULLS LAST,id DESC`).all();
+   const saleDetails=results.slice(0,ticker.count).map(row=>{
+    const prefix=String(row.prefix||'');
+    const buyer='@'+(/^[a-zA-Z0-9_ก-ฮ]{1,2}$/.test(prefix)?prefix:'')+'***';
+    return {game:Number(row.game),pack:String(row.item||'').trim().slice(0,100),buyer};
+   }).filter(s=>Number.isSafeInteger(s.game)&&s.game>0);
+   const recentSales=saleDetails.map(s=>s.game);
+   return json({recentSales,saleDetails,ticker:{...ticker,names:ticker.mode==='mixed'||ticker.mode==='featured'?ticker.names:[]}});
   }catch{return json({recentSales:[]},503)}
  }
  const identity=ident(req),{owner,admin}=identity;const query=new URL(req.url).searchParams;
