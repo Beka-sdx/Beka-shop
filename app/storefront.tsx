@@ -634,18 +634,17 @@ function RecentSales({products}:{products:ShopProduct[]}){
   if(id===robloxUsernameId)return [{id:feedId(robloxCode),name:'Roblox · Username',code:robloxCode}];
   return base?[{id:base.id,name:base.name,code:service(id)?.code||''}]:[];
  });
- const [paused,setPaused]=useState(false);
  const featured=config.names.map(name=>{const p=products.find(p=>normal(p.name)===normal(name));return {name,id:p?.id,code:p?.code,featured:true}});
  const cards=Array.from({length:Math.max(items.length,featured.length)},(_,i)=>[
   ...(items[i]?[{...items[i],featured:false}]:[]),...(featured[i]?[featured[i]]:[])
  ]).flat();
  const first=useRef<HTMLOListElement>(null);
- const [layout,setLayout]=useState({copies:2,width:400});
+ const [distance,setDistance]=useState(0);
  const visible=!!cards.length;
  useEffect(()=>{
-  const group=first.current,box=group?.parentElement?.parentElement;
+  const group=first.current,box=group?.parentElement;
   if(!group||!box)return;
-  const measure=()=>{const width=group.getBoundingClientRect().width;if(width>0)setLayout({width,copies:Math.ceil(box.clientWidth/width)+2})};
+  const measure=()=>{const width=group.getBoundingClientRect().width;setDistance(width)};
   const observer=new ResizeObserver(measure);observer.observe(group);observer.observe(box);measure();return ()=>observer.disconnect();
  },[visible]);
  if(!visible)return null;
@@ -653,24 +652,21 @@ function RecentSales({products}:{products:ShopProduct[]}){
  return <section className="bekaRecent" aria-label={label}>
   <div className="wrap saleBar">
    <h2><ReceiptText size={17} aria-hidden/><span>{label}</span></h2>
-   <div className="saleWindow"><div className="saleTrack" style={{width:layout.width,animationDuration:layout.width/config.speed+'s',animationPlayState:paused?'paused':'running'}}>
-    {Array.from({length:layout.copies},(_,copy)=><ol key={copy} ref={copy===0?first:undefined} aria-hidden={copy!==0} style={{gap:config.gap,paddingRight:config.gap}}>
+   <div className="saleWindow">
+    <ol ref={first} className="saleTrack" style={{gap:config.gap,animationDuration:distance/config.speed+'s',animationDelay:-distance/(2*config.speed)+'s'}}>
      {cards.map((item,i)=><li key={i+'-'+item.name}>
       {item.id!==undefined?<GameIcon id={item.id} code={item.code||''}/>:<Gamepad2 size={20} aria-hidden/>}<b title={item.name}>{item.name}</b>
       {item.featured?<span style={{color:'#ffe59b'}}>แนะนำ</span>:<span><CircleCheck size={14} aria-hidden/>สำเร็จ</span>}
      </li>)}
-    </ol>)}
-   </div></div>
-   <button type="button" aria-label={paused?'เลื่อนรายการต่อ':'หยุดเลื่อนรายการ'} onClick={()=>setPaused(v=>!v)}>
-    <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden><path d={paused?'M4 2L14 8L4 14Z':'M3 2H6V14H3ZM10 2H13V14H10Z'}/></svg>
-   </button>
+    </ol>
+   </div>
   </div>
  </section>
 }
 
 const navigationStyles=`
 .bekaRecent{background:linear-gradient(105deg,#004739,#006653);color:white}
-.bekaRecent .saleBar,.bekaRecent h2,.bekaRecent ol,.bekaRecent li,.bekaRecent li span,.bekaRecent button{display:flex;align-items:center}
+.bekaRecent .saleBar,.bekaRecent h2,.bekaRecent ol,.bekaRecent li,.bekaRecent li span{display:flex;align-items:center}
 .bekaRecent .saleBar{height:50px;gap:12px}
 .bekaRecent h2{color:white;font-size:14px;line-height:1.2;gap:7px;flex:none;margin:0;white-space:nowrap}
 .bekaRecent h2 svg{color:#92ffd6}
@@ -680,15 +676,13 @@ const navigationStyles=`
 .bekaRecent li img{width:26px;height:26px;border-radius:50%;object-fit:cover}
 .bekaRecent li b{max-width:240px;overflow:hidden;text-overflow:ellipsis;color:white}
 .bekaRecent li span{color:#a4ffda;gap:4px;font-size:12px}
-.bekaRecent button{flex:none;justify-content:center;width:32px;height:32px;border:1px solid #ffffff55;background:transparent;border-radius:50%;color:white;padding:0;cursor:pointer}
-.bekaRecent button:focus-visible{outline:2px solid white}
 @keyframes bekaSlide{from{transform:translateX(0)}to{transform:translateX(-100%)}}
 @media(max-width:650px){.bekaRecent .saleBar{gap:5px;height:46px;width:96%;padding:0}.bekaRecent h2{font-size:12px}.bekaRecent h2 svg{display:none}.bekaRecent li{font-size:12px;margin:0 10px;gap:5px}.bekaRecent li b{max-width:36vw}.bekaRecent li img{width:22px;height:22px}}
 @media(max-width:430px){.bekaRecent h2{white-space:normal;width:62px;text-align:center;text-wrap:balance}.bekaRecent li b{max-width:calc(96vw - 230px)}}
-@media(prefers-reduced-motion:reduce){.bekaRecent ol{animation:none}.bekaRecent .saleWindow{overflow-x:auto}.bekaRecent ol[aria-hidden=true],.bekaRecent button{display:none}}
+@media(prefers-reduced-motion:reduce){.bekaRecent ol{animation:none}.bekaRecent .saleWindow{overflow-x:auto}}
 
-.saleTrack{display:flex;flex:none;animation:bekaSlide linear infinite}
-@media(prefers-reduced-motion:reduce){.bekaRecent .saleTrack{animation:none}}
+.bekaRecent .saleWindow ol.saleTrack{padding-left:100%;animation:bekaSlide linear infinite}
+@media(prefers-reduced-motion:reduce){.bekaRecent .saleWindow ol.saleTrack{animation:none;padding-left:14px;padding-right:14px}}
 .saleEditor{border:1px solid #d4e8df;border-radius:16px;background:white;color:#144f42;display:grid;gap:14px;padding:16px;min-width:0;margin:0}
 .saleEditor label{display:grid;gap:6px;font-weight:700;font-size:15px}
 .saleEditor textarea,.saleEditor select{box-sizing:border-box;max-width:100%;min-width:0;width:100%;background:white;color:#163c35;border:1px solid #abcfc1;border-radius:10px;padding:10px;font:inherit;font-weight:400}
