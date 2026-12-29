@@ -965,7 +965,13 @@ function BekaRoom({packs,review,browse}:{packs:RobloxPack[],review:(choice:RoomC
 }
 
 const roomCss=`body:has(#bk-room){--bk-ink:#482d73;--bk-accent:#8456cf;--bk-wall:#f5eafa;--bk-stripe:#eddef9;--bk-pink:#cc387a;--bk-line:#e7d9f7;--bk-paper:#fffcff;background:repeating-linear-gradient(90deg,var(--bk-wall) 0 59px,var(--bk-stripe) 59px 118px);color:var(--bk-ink)}
-body:has(#bk-room) :is(header.shopNav,.bekaRecent){background:var(--bk-paper);color:var(--bk-ink)}
+body:has(#bk-room) .bekaRecent{background:#50307c;color:white}
+body:has(#bk-room) .bekaRecent :is(h2 svg,li small,li span){color:#ffe6a8}
+body:has(#bk-room) :is(.brand em,.caption strong,header.shopNav nav a,.tabs button:not([aria-pressed=true]),.grid+.empty a){color:#7241b3}
+body:has(#bk-room) header.shopNav nav a:after{background:#975ed8}
+body:has(#bk-room) .actions .accountlink{color:#61328f;background:#f1e5ff}
+body:has(#bk-room) .tabs button[aria-pressed=true]{background:#7947bb;color:white}
+body:has(#bk-room) header.shopNav{background:var(--bk-paper);color:var(--bk-ink)}
 
 body:has(#bk-room) :is(.bar,.card,.paper){border-radius:24px;border:2px solid var(--bk-line);background:var(--bk-paper)}
 #bk-room{font:400 16px Kanit,sans-serif;color:var(--bk-ink);position:relative;isolation:isolate;margin:0 auto 35px;max-width:1240px}
