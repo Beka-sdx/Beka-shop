@@ -604,8 +604,9 @@ function TickerEditor(){
   <div role="status">{issue||message}</div>
  </fieldset>
 }
+type RecentPurchase={game:number,pack:string,buyer:string};
 function RecentSales({products}:{products:ShopProduct[]}){
- const [ids,setIds]=useState<number[]>([]),[config,setConfig]=useState(defaultTicker);
+ const [sales,setSales]=useState<RecentPurchase[]>([]),[config,setConfig]=useState(defaultTicker);
  useEffect(()=>{
   let stopped=false, pending:AbortController|undefined;
   async function refresh(){
@@ -616,10 +617,10 @@ function RecentSales({products}:{products:ShopProduct[]}){
    try{
     const response=await fetch('/api/shop?recentSales=1',{credentials:'omit',signal:controller.signal});
     if(!response.ok)throw Error();
-    const data=await response.json() as {recentSales?:number[],ticker?:TickerConfig};
+    const data=await response.json() as {saleDetails?:RecentPurchase[],ticker?:TickerConfig};
     if(!stopped)setConfig(data.ticker||defaultTicker);
-    if(!stopped)setIds(Array.isArray(data.recentSales)?data.recentSales.filter(Number.isSafeInteger).slice(0,20):[]);
-   }catch{if(!stopped){setIds([]);setConfig(defaultTicker)}}
+    if(!stopped)setSales(Array.isArray(data.saleDetails)?data.saleDetails.filter(s=>Number.isSafeInteger(s.game)&&typeof s.pack==='string'&&typeof s.buyer==='string'&&/^@[a-zA-Z0-9_ก-ฮ]{0,2}\*{3}$/.test(s.buyer)).slice(0,20):[]);
+   }catch{if(!stopped){setSales([]);setConfig(defaultTicker)}}
    finally{clearTimeout(timeout);pending=undefined}
   }
   void refresh();
@@ -627,14 +628,17 @@ function RecentSales({products}:{products:ShopProduct[]}){
   document.addEventListener('visibilitychange',refresh);
   return ()=>{stopped=true;clearInterval(interval);pending?.abort();document.removeEventListener('visibilitychange',refresh)};
  },[]);
- const items=ids.flatMap(id=>{
-  const match=products.find(p=>id===robloxUsernameId?p.code===robloxCode:p.id===id);
-  if(match)return [{id:match.id,name:match.name,code:match.code}];
+ const items=sales.flatMap(({game:id,pack,buyer})=>{
+  const roblox=id===robloxUsernameId;
+  const match=products.find(p=>roblox?p.code===robloxCode:p.id===id);
   const base=games.find(g=>g.id===id);
-  if(id===robloxUsernameId)return [{id:feedId(robloxCode),name:'Roblox · Username',code:robloxCode}];
-  return base?[{id:base.id,name:base.name,code:service(id)?.code||''}]:[];
+  const title=roblox?'Roblox':(match?.name||base?.name);
+  if(!title)return [];
+  const label=pack.trim().replace(/\s+/g,' ');
+  const name=!label?title:label.toLowerCase().startsWith(title.toLowerCase()+' ')?label:title+' '+label;
+  return [{id:match?.id??(roblox?feedId(robloxCode):id),name,code:match?.code||(roblox?robloxCode:service(id)?.code||''),buyer}];
  });
- const featured=config.names.map(name=>{const p=products.find(p=>normal(p.name)===normal(name));return {name,id:p?.id,code:p?.code,featured:true}});
+ const featured=config.names.map(name=>{const p=products.find(p=>normal(p.name)===normal(name));return {name,id:p?.id,code:p?.code,buyer:'',featured:true}});
  const cards=Array.from({length:Math.max(items.length,featured.length)},(_,i)=>[
   ...(items[i]?[{...items[i],featured:false}]:[]),...(featured[i]?[featured[i]]:[])
  ]).flat();
@@ -655,7 +659,7 @@ function RecentSales({products}:{products:ShopProduct[]}){
    <div className="saleWindow">
     <ol ref={first} className="saleTrack" style={{gap:config.gap,animationDuration:distance/config.speed+'s',animationDelay:-distance/(2*config.speed)+'s'}}>
      {cards.map((item,i)=><li key={i+'-'+item.name}>
-      {item.id!==undefined?<GameIcon id={item.id} code={item.code||''}/>:<Gamepad2 size={20} aria-hidden/>}<b title={item.name}>{item.name}</b>
+      {item.id!==undefined?<GameIcon id={item.id} code={item.code||''}/>:<Gamepad2 size={20} aria-hidden/>}<div className="saleText"><b>{item.name}</b>{item.buyer&&<small dir="ltr">{item.buyer}</small>}</div>
       {item.featured?<span style={{color:'#ffe59b'}}>แนะนำ</span>:<span><CircleCheck size={14} aria-hidden/>สำเร็จ</span>}
      </li>)}
     </ol>
@@ -690,6 +694,10 @@ const navigationStyles=`
 .saleEditor small{color:#466660;line-height:1.6}
 .bekaRecent .saleWindow ol{box-sizing:content-box;min-width:0;justify-content:flex-start;flex:0 0 auto}
 .bekaRecent .saleWindow li{margin:0;flex:none}
+.bekaRecent .saleText{display:flex;align-items:center;gap:9px}
+.bekaRecent .saleText b{max-width:none;white-space:nowrap;overflow:visible}
+.bekaRecent .saleText small{color:#cff6ea;font-size:13px;font-weight:500}
+@media(max-width:650px){.bekaRecent .saleText{align-items:flex-start;flex-direction:column;gap:1px;line-height:1.12}.bekaRecent .saleText small{font-size:11px}.bekaRecent .saleWindow li{padding-block:3px}}
 
 .wp-art{width:100%;aspect-ratio:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;color:white;text-align:center;padding:14px;background-image:radial-gradient(circle at 18% 0%,#ffffff40,transparent 64%),linear-gradient(125deg,transparent 55%,#fff1 55% 68%,transparent 68%);position:relative;overflow:hidden}
 .wp-art svg{opacity:.22;position:absolute;width:90%;height:90%;transform:rotate(-24deg);right:-22%;bottom:-22%}.wp-art b{font:900 clamp(26px,3.25vw,53px)/1 system-ui;letter-spacing:-1.5px}.wp-art small{font-size:clamp(12px,1vw,16px);line-height:1.2;max-width:96%;text-wrap:balance}.wp-art b,.wp-art small{position:relative;z-index:1;text-shadow:0 2px 8px #0004}
