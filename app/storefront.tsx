@@ -32,9 +32,9 @@ async function request(path='',data?:unknown){
  try{const prior=localStorage.getItem('beka-device');if(prior)key=prior;else localStorage.setItem('beka-device',key)}catch{}
  const res=await fetch('/api/shop'+path,{method:data?'POST':'GET',body:data?JSON.stringify(data):undefined,headers:{'content-type':'application/json','x-beka-client':key},cache:'no-store'});
  if(!res.headers.get("content-type")?.includes('json'))throw Error('เชื่อมต่อร้านไม่สำเร็จ กรุณาลองอีกครั้ง');
- const value=await res.json() as Result & {guide:{text:string,image:string,revision:string},layout:ShopLayout,roblox:RobloxPack[],icons:Record<string,string>,iconVersion:string,cardRefs?:string[],payment:BankInfo,signed:boolean,orders:Order[],order:Order,options:Options,admin:boolean,error?:string,provider?:Connection,notice?:string,balance:number,amounts:number[]};if(!res.ok)throw Error(value.error||'ทำรายการไม่ได้ กรุณาลองอีกครั้ง');return value;
+ const value=await res.json() as Result & {ticker:TickerConfig,guide:{text:string,image:string,revision:string},layout:ShopLayout,roblox:RobloxPack[],icons:Record<string,string>,iconVersion:string,cardRefs?:string[],payment:BankInfo,signed:boolean,orders:Order[],order:Order,options:Options,admin:boolean,error?:string,provider?:Connection,notice?:string,balance:number,amounts:number[]};if(!res.ok)throw Error(value.error||'ทำรายการไม่ได้ กรุณาลองอีกครั้ง');return value;
 }
-const shopMenu=[['ภาพรวม',Home],['บัญชีรับเงินและ QR',QrCode],['Slip2Go',ReceiptText],['wePAY',Wallet],['เกมและบัตรเงินสด',Gamepad2],['LINE OA',MessageCircle],['Roblox',Coins],['จัดหน้าร้าน',LayoutDashboard]] as const;
+const shopMenu=[['ภาพรวม',Home],['บัญชีรับเงินและ QR',QrCode],['Slip2Go',ReceiptText],['wePAY',Wallet],['เกมและบัตรเงินสด',Gamepad2],['LINE OA',MessageCircle],['Roblox',Coins],['จัดหน้าร้าน',LayoutDashboard],['แถบรายการล่าสุด',ReceiptText]] as const;
 function Dialog({close,title,children,wide}:{wide?:boolean,close:()=>void,title:string,children:ReactNode}){
  const ref=useRef<HTMLDialogElement>(null);
  useEffect(()=>{const el=ref.current!;el.showModal();document.body.style.overflow='hidden';return()=>{el.close();document.body.style.overflow=''}},[]);
@@ -380,6 +380,7 @@ export default function Shop({area:pageArea='shop'}:{area?:'shop'|'admin'|'accou
  {selectedEntry.items.map((x,i)=><div className="row" key={i} style={{borderBottom:'1px solid #dbeae6',padding:'9px 0',gap:12}}><div style={{minWidth:0}}>{packLabel(x.title||selectedEntry.name)}<br/><small>{!x.active?'งดให้บริการ':!x.reviewed?'รอตรวจสอบแพ็กเกจ':x.index>=0?'ราคาขาย '+money(x.price):'ยังไม่เปิดขาย'}</small></div><b style={{whiteSpace:'nowrap'}}>{money(x.index>=0?x.price:x.amount)}</b></div>)}
  {!selectedEntry.items.length&&<p>ไม่มีแพ็กเกจจาก wePAY</p>}</div></details></section>}
  </>}
+ {pane===8&&<TickerEditor/>}
  {pane===7&&(layout&&defaultGames.length?<LayoutEditor items={defaultGames} layout={layout} save={async draft=>{
   const {layout:next}=await request('',{action:'shop_layout',...draft});
   iconRevision.current++;setLayout(next);return next;
@@ -572,8 +573,39 @@ dialog.beka-auth::backdrop{background:rgba(7,35,34,.52);backdrop-filter:blur(5px
 @media(max-width:480px),(max-height:700px){.beka-auth .ba-card{padding:16px 20px 12px}.beka-auth .ba-pup{width:58px;height:58px}.beka-auth h2{font-size:22px;margin-bottom:12px}.beka-auth .ba-toggle{margin-bottom:12px}.beka-auth label{margin-top:10px}.beka-auth .ba-submit{margin-top:16px}}
 `;
 
+type TickerConfig={count:number,speed:number,gap:number,mode:'auto'|'mixed'|'featured'|'off',names:string[]};
+const defaultTicker:TickerConfig={count:5,speed:55,gap:8,mode:'auto',names:[]};
+function TickerEditor(){
+ const [config,setConfig]=useState<TickerConfig|null>(null),[text,setText]=useState(''),[saving,setSaving]=useState(false),[message,setMessage]=useState(''),[retry,setRetry]=useState(0);
+ useEffect(()=>{let alive=true;
+  request('',{action:'read_sales_ticker'}).then(({ticker})=>{if(alive&&ticker){setConfig(ticker);setText(ticker.names.join('\n'));setMessage('')}}).catch(()=>{if(alive)setMessage('โหลดการตั้งค่าไม่สำเร็จ')});
+  return ()=>{alive=false};
+ },[retry]);
+ if(!config)return <p>{message||'กำลังโหลดการตั้งค่า…'} {message&&<button className="btn soft" onClick={()=>{setMessage('');setRetry(n=>n+1)}}>ลองอีกครั้ง</button>}</p>;
+ const names=Array.from(new Set(text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)));
+ const manual=config.mode==='mixed'||config.mode==='featured';
+ const issue=names.length>20||names.some(n=>n.length>80||/[<>]/.test(n))?'ใส่ได้ 20 รายการ ชื่อละไม่เกิน 80 ตัวอักษร ห้ามใช้เครื่องหมาย < >':manual&&!names.length?'กรอกชื่อสินค้าอย่างน้อย 1 รายการ':'';
+ function change(value:Partial<TickerConfig>){setMessage('');setConfig(old=>old?{...old,...value}:old)}
+ async function save(){
+  if(!config||saving||issue)return;
+  setSaving(true);setMessage('');
+  try{const {ticker}=await request('',{action:'save_sales_ticker',ticker:{...config,names}});
+   if(!ticker)throw Error('ยังไม่ได้บันทึก');setConfig(ticker);setText(ticker.names.join('\n'));setMessage('บันทึกแล้ว · หน้าร้านจะอัปเดตภายใน 1 นาที');
+  }catch(e){setMessage(e instanceof Error?e.message:'บันทึกไม่สำเร็จ')}finally{setSaving(false)}
+ }
+ return <fieldset disabled={saving} className="saleEditor">
+  <label>การแสดงผล<select value={config.mode} onChange={e=>change({mode:e.target.value as TickerConfig['mode']})}>
+   <option value="auto">ยอดขายจริงอัตโนมัติ</option><option value="mixed">ยอดขายจริง + สินค้าที่กรอกเอง</option><option value="featured">สินค้าที่กรอกเองเท่านั้น</option><option value="off">ซ่อนแถบ</option>
+  </select></label>
+  <label>สินค้าที่กรอกเอง · {names.length}/20 รายการ<textarea rows={5} placeholder={'ตัวอย่าง Roblox 80 Robux\nบัตรเงินสด 100 บาท'} value={text} onChange={e=>{setText(e.target.value);change(!e.target.value.trim()&&config.mode==='mixed'?{mode:'auto'}:config.mode==='auto'&&e.target.value.trim()?{mode:'mixed'}:{})}}/></label>
+  <small>กรอกชื่อสินค้าบรรทัดละรายการ โดยไม่ใส่ข้อมูลลูกค้า ข้อความนี้แสดงต่อสาธารณะพร้อมป้าย “แนะนำ” ส่วน “สำเร็จ” มาจากยอดขายจริงเท่านั้น</small>
+  {([['count','ยอดขายจริงล่าสุด',1,20,'รายการ'],['speed','ความเร็ว',20,120,'พิกเซล/วินาที'],['gap','ระยะห่าง',2,24,'พิกเซล']] as const).map(([key,label,min,max,unit])=><label key={key}>{label} · {config[key]} {unit}<input type="range" min={min} max={max} value={config[key]} onChange={e=>change({[key]:Number(e.target.value)})}/></label>)}
+  <button type="button" className="btn primary wide" disabled={!!issue||saving} onClick={save}>{saving?'กำลังบันทึก…':'บันทึกการตั้งค่า'}</button>
+  <div role="status">{issue||message}</div>
+ </fieldset>
+}
 function RecentSales({products}:{products:ShopProduct[]}){
- const [ids,setIds]=useState<number[]>([]);
+ const [ids,setIds]=useState<number[]>([]),[config,setConfig]=useState(defaultTicker);
  useEffect(()=>{
   let stopped=false, pending:AbortController|undefined;
   async function refresh(){
@@ -584,9 +616,10 @@ function RecentSales({products}:{products:ShopProduct[]}){
    try{
     const response=await fetch('/api/shop?recentSales=1',{credentials:'omit',signal:controller.signal});
     if(!response.ok)throw Error();
-    const data=await response.json() as {recentSales?:number[]};
-    if(!stopped)setIds(Array.isArray(data.recentSales)?data.recentSales.filter(Number.isSafeInteger).slice(0,5):[]);
-   }catch{if(!stopped)setIds([])}
+    const data=await response.json() as {recentSales?:number[],ticker?:TickerConfig};
+    if(!stopped)setConfig(data.ticker||defaultTicker);
+    if(!stopped)setIds(Array.isArray(data.recentSales)?data.recentSales.filter(Number.isSafeInteger).slice(0,20):[]);
+   }catch{if(!stopped){setIds([]);setConfig(defaultTicker)}}
    finally{clearTimeout(timeout);pending=undefined}
   }
   void refresh();
@@ -602,18 +635,32 @@ function RecentSales({products}:{products:ShopProduct[]}){
   return base?[{id:base.id,name:base.name,code:service(id)?.code||''}]:[];
  });
  const [paused,setPaused]=useState(false);
- if(!items.length)return null;
- return <section className="bekaRecent" aria-label="รายการสั่งซื้อล่าสุด">
+ const featured=config.names.map(name=>{const p=products.find(p=>normal(p.name)===normal(name));return {name,id:p?.id,code:p?.code,featured:true}});
+ const cards=Array.from({length:Math.max(items.length,featured.length)},(_,i)=>[
+  ...(items[i]?[{...items[i],featured:false}]:[]),...(featured[i]?[featured[i]]:[])
+ ]).flat();
+ const first=useRef<HTMLOListElement>(null);
+ const [layout,setLayout]=useState({copies:2,width:400});
+ const visible=!!cards.length;
+ useEffect(()=>{
+  const group=first.current,box=group?.parentElement?.parentElement;
+  if(!group||!box)return;
+  const measure=()=>{const width=group.getBoundingClientRect().width;if(width>0)setLayout({width,copies:Math.ceil(box.clientWidth/width)+2})};
+  const observer=new ResizeObserver(measure);observer.observe(group);observer.observe(box);measure();return ()=>observer.disconnect();
+ },[visible]);
+ if(!visible)return null;
+ const label=config.mode==='featured'?'สินค้าแนะนำ':config.mode==='mixed'?'ยอดขายและสินค้าแนะนำ':'รายการสั่งซื้อล่าสุด';
+ return <section className="bekaRecent" aria-label={label}>
   <div className="wrap saleBar">
-   <h2><ReceiptText size={17} aria-hidden/><span>รายการสั่งซื้อล่าสุด</span></h2>
-   <div className="saleWindow">
-    {[0,1].map(copy=><ol key={copy} aria-hidden={copy===1} style={{animationDuration:Math.max(18,items.length*6)+'s',animationPlayState:paused?'paused':'running'}}>
-     {items.map((item,i)=><li key={i+'-'+item.id}>
-      <GameIcon id={item.id} code={item.code}/><b title={item.name}>{item.name}</b>
-      <span><CircleCheck size={14} aria-hidden/>สำเร็จ</span>
+   <h2><ReceiptText size={17} aria-hidden/><span>{label}</span></h2>
+   <div className="saleWindow"><div className="saleTrack" style={{width:layout.width,animationDuration:layout.width/config.speed+'s',animationPlayState:paused?'paused':'running'}}>
+    {Array.from({length:layout.copies},(_,copy)=><ol key={copy} ref={copy===0?first:undefined} aria-hidden={copy!==0} style={{gap:config.gap,paddingRight:config.gap}}>
+     {cards.map((item,i)=><li key={i+'-'+item.name}>
+      {item.id!==undefined?<GameIcon id={item.id} code={item.code||''}/>:<Gamepad2 size={20} aria-hidden/>}<b title={item.name}>{item.name}</b>
+      {item.featured?<span style={{color:'#ffe59b'}}>แนะนำ</span>:<span><CircleCheck size={14} aria-hidden/>สำเร็จ</span>}
      </li>)}
     </ol>)}
-   </div>
+   </div></div>
    <button type="button" aria-label={paused?'เลื่อนรายการต่อ':'หยุดเลื่อนรายการ'} onClick={()=>setPaused(v=>!v)}>
     <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden><path d={paused?'M4 2L14 8L4 14Z':'M3 2H6V14H3ZM10 2H13V14H10Z'}/></svg>
    </button>
@@ -628,7 +675,7 @@ const navigationStyles=`
 .bekaRecent h2{color:white;font-size:14px;line-height:1.2;gap:7px;flex:none;margin:0;white-space:nowrap}
 .bekaRecent h2 svg{color:#92ffd6}
 .bekaRecent .saleWindow{min-width:0;flex:1;display:flex;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 15px,#000 calc(100% - 15px),transparent)}
-.bekaRecent ol{flex:none;width:max-content;min-width:100%;justify-content:space-around;padding:0;margin:0;list-style:none;animation:bekaSlide linear infinite}
+.bekaRecent ol{flex:none;width:max-content;padding:0;margin:0;list-style:none}
 .bekaRecent li{flex:none;gap:8px;margin:0 18px;padding:4px 11px 4px 4px;background:#ffffff16;border:1px solid #ffffff33;border-radius:24px;font-size:14px;white-space:nowrap}
 .bekaRecent li img{width:26px;height:26px;border-radius:50%;object-fit:cover}
 .bekaRecent li b{max-width:240px;overflow:hidden;text-overflow:ellipsis;color:white}
@@ -639,6 +686,16 @@ const navigationStyles=`
 @media(max-width:650px){.bekaRecent .saleBar{gap:5px;height:46px;width:96%;padding:0}.bekaRecent h2{font-size:12px}.bekaRecent h2 svg{display:none}.bekaRecent li{font-size:12px;margin:0 10px;gap:5px}.bekaRecent li b{max-width:36vw}.bekaRecent li img{width:22px;height:22px}}
 @media(max-width:430px){.bekaRecent h2{white-space:normal;width:62px;text-align:center;text-wrap:balance}.bekaRecent li b{max-width:calc(96vw - 230px)}}
 @media(prefers-reduced-motion:reduce){.bekaRecent ol{animation:none}.bekaRecent .saleWindow{overflow-x:auto}.bekaRecent ol[aria-hidden=true],.bekaRecent button{display:none}}
+
+.saleTrack{display:flex;flex:none;animation:bekaSlide linear infinite}
+@media(prefers-reduced-motion:reduce){.bekaRecent .saleTrack{animation:none}}
+.saleEditor{border:1px solid #d4e8df;border-radius:16px;background:white;color:#144f42;display:grid;gap:14px;padding:16px;min-width:0;margin:0}
+.saleEditor label{display:grid;gap:6px;font-weight:700;font-size:15px}
+.saleEditor textarea,.saleEditor select{box-sizing:border-box;max-width:100%;min-width:0;width:100%;background:white;color:#163c35;border:1px solid #abcfc1;border-radius:10px;padding:10px;font:inherit;font-weight:400}
+.saleEditor input[type=range]{width:100%;accent-color:#008663;height:22px;padding:0}
+.saleEditor small{color:#466660;line-height:1.6}
+.bekaRecent .saleWindow ol{box-sizing:content-box;min-width:0;justify-content:flex-start;flex:0 0 auto}
+.bekaRecent .saleWindow li{margin:0;flex:none}
 
 .wp-art{width:100%;aspect-ratio:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;color:white;text-align:center;padding:14px;background-image:radial-gradient(circle at 18% 0%,#ffffff40,transparent 64%),linear-gradient(125deg,transparent 55%,#fff1 55% 68%,transparent 68%);position:relative;overflow:hidden}
 .wp-art svg{opacity:.22;position:absolute;width:90%;height:90%;transform:rotate(-24deg);right:-22%;bottom:-22%}.wp-art b{font:900 clamp(26px,3.25vw,53px)/1 system-ui;letter-spacing:-1.5px}.wp-art small{font-size:clamp(12px,1vw,16px);line-height:1.2;max-width:96%;text-wrap:balance}.wp-art b,.wp-art small{position:relative;z-index:1;text-shadow:0 2px 8px #0004}
